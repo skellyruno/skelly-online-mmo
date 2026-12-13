@@ -1,0 +1,7 @@
+# Awakening R6 — reliability and input
+
+R5's Windows portable build failed because `zone_view_tests.cpp` omitted `<string>`; include explicitly. No Unreal compile was performed. R6 adds a bounded eight-command input queue, ordered musical notes, movement coalescing, emergency dodge priority, respawn/reset clearing, and clearing on ambiguous connection resync. A full queue can reject input; a dodge may displace its newest queued command. Native integration is source-only until UBT/interactive testing.
+
+The local party server validates replay journal batches before simulation: shape, integer bounds, unique ordered actor IDs, monotonic sequences, action and note ranges. Shutdown prevents requests with incomplete bodies from mutating the campaign, and repeated close calls share a promise. No schema or WASM rule changes. The regression suite exercises malformed rows without modifying them and confirms late POST shutdown cannot write a tick. This is not production server hardening or public multiplayer certification.
+
+Local validation: five CTest suites pass Release and UBSan Debug; 35 input buffer assertions; 31 journal/shutdown assertions; two-player campaign 190, multi-party 335, and live native snapshot 35 assertions pass. Windows CI must verify the include fix. Unreal, actual graphical gameplay and executable packaging remain blocked by engine provisioning. Underground and private lore remain untouched.

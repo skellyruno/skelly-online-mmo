@@ -5,6 +5,7 @@
 #include "GameFramework/HUD.h"
 #include "CampaignSave.h"
 #include "ScoreMix.h"
+#include "ActionBuffer.h"
 #include "SkellyCampaignPawn.generated.h"
 
 class UInstancedStaticMeshComponent;
@@ -71,9 +72,7 @@ private:
     int32 ShownChapter=-1, LastResult=0;
     FVector Destination=FVector::ZeroVector;
     double NextAction=0;
-    bool bPendingAction=false;
-    skelly::slice::Action PendingAction=skelly::slice::Action::wait;
-    int PendingNote=0;
+    skelly::input::Buffer InputBuffer;
     void Refresh(bool Snap);
     void Act(skelly::slice::Action A,int Note=0);
     void North(); void South(); void West(); void East(); void Interact(); void Pulse(); void Dodge(); void Rest(); void Return(); void Wait();

@@ -1,6 +1,7 @@
 #include "ZoneView.h"
 #include <iostream>
 #include <stdexcept>
+#include <string>
 using namespace skelly::online;
 int main(){int checks=0;auto check=[&](bool b){++checks;if(!b)throw std::runtime_error("zone view check failed: "+std::to_string(checks));};
 Snapshot s;s.self=0;s.tick=0;s.chapter=0;s.enemy={10,5};s.enemyHp=100;s.markers={Point{3,1},Point{5,3},Point{7,5}};for(int y=1;y<=7;++y)for(int x=1;x<=11;++x)s.tiles[y][x]=true;for(auto& a:s.actors){a.pos={1,1};a.hp=a.mana=100;}

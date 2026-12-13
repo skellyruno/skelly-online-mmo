@@ -22,7 +22,7 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true}){
   const canonical=fs.realpathSync(dbPath);
   if(fs.statSync(canonical).nlink!==1)throw Error('Hard-linked databases are not supported');
   const lock=new DatabaseSync(canonical+'.writer-lock');
-  let db,server,timer,closed=false;
+  let db,server,timer,closed=false,closing=false,closePromise;
   function release(){if(closed)return;closed=true;clearInterval(timer);try{if(db)db.close();}finally{try{lock.close();}catch{}}}
   try{
   lock.exec('PRAGMA busy_timeout=0;');
@@ -35,7 +35,17 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true}){
   if(db.prepare('SELECT v FROM meta WHERE k=?').get('rules').v!==signature)throw Error('Rules changed: explicit save migration required.');
   const {instance}=await WebAssembly.instantiate(bytes), e=instance.exports;e.__wasm_call_ctors();e.zone_reset();
   let ticks=0, halted=false;const pending=new Map();
-  function apply(actions){const results=actions.map(a=>e.zone_action(...a));e.zone_step();return results;}
+  function validateBatch(actions){
+    if(!Array.isArray(actions)||actions.length>2)throw Error('Invalid journal batch');
+    let previous=-1;
+    for(const a of actions){
+      if(!Array.isArray(a)||a.length!==4||!a.every(Number.isSafeInteger))throw Error('Invalid journal action');
+      const [id,seq,action,note]=a;
+      if(id<0||id>1||id<=previous||seq<1||seq>2147483647||seq<=e.zone_state(id,8)||action<0||action>10||note<0||note>11)throw Error('Invalid journal command');
+      previous=id;
+    }
+  }
+  function apply(actions){validateBatch(actions);const results=actions.map(a=>e.zone_action(...a));e.zone_step();return results;}
   for(const row of db.prepare('SELECT id,actions FROM ticks ORDER BY id').iterate()){
     if(row.id!==ticks+1||row.id>MAX_TICKS)throw Error('Invalid journal order');apply(JSON.parse(row.actions));ticks=row.id;
   }
@@ -44,7 +54,7 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true}){
   const send=(res,status,data)=>{if(!res.destroyed){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));}};
   const fail=(res,status,error)=>send(res,status,{error});
   function advance(){
-    if(halted)return;
+    if(halted||closing)return;
     const inCombat=e.zone_info(3)>0&&[0,1].some(i=>e.zone_state(i,6)===2&&e.zone_state(i,2)>0);
     if(!pending.size&&!(realTime&&inCombat))return;
     const batch=[...pending.values()].sort((a,b)=>a.args[0]-b.args[0]);pending.clear();
@@ -55,7 +65,7 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true}){
   }
   server=http.createServer(async(req,res)=>{
     try{
-      if(halted)return fail(res,503,'zone halted');
+      if(halted||closing)return fail(res,503,'zone unavailable');
       const m=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization||'');
       const player=m&&db.prepare('SELECT id FROM players WHERE token_hash=?').get(hash(m[1]));
       if(!player)return fail(res,401,'unauthorized');const id=player.id;
@@ -63,6 +73,7 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true}){
       if(req.method!=='POST'||!['/action','/profile'].includes(req.url))return fail(res,404,'unknown route');
       if(req.headers['content-type']!=='application/json')return fail(res,415,'JSON required');
       let size=0,buf=[];for await(const chunk of req){size+=chunk.length;if(size>MAX_BODY){fail(res,413,'body too large');return;}buf.push(chunk);}
+      if(closing||halted)return fail(res,503,'zone unavailable');
       let cmd;try{cmd=JSON.parse(Buffer.concat(buf).toString('utf8'));}catch{return fail(res,400,'invalid JSON');}
       if(req.url==='/profile'){
         if(!cmd||Object.keys(cmd).sort().join(',')!=='action,item'||!['craft','equip'].includes(cmd.action)||typeof cmd.item!=='string'||cmd.item.length>64)return fail(res,400,'invalid profile command');
@@ -77,7 +88,7 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true}){
   });server.requestTimeout=5000;server.headersTimeout=5000;server.maxConnections=32;
   timer=setInterval(advance,tickMs);
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve);});
-  return {port:server.address().port,async close(){if(closed)return;clearInterval(timer);for(const a of pending.values())fail(a.res,503,'shutting down');pending.clear();await new Promise(r=>server.close(r));release();}};
+  return {port:server.address().port,close(){if(closePromise)return closePromise;closing=true;clearInterval(timer);for(const a of pending.values())fail(a.res,503,'shutting down');pending.clear();closePromise=new Promise(r=>server.close(r)).finally(release);return closePromise;}};
   }catch(err){if(server&&server.listening)await new Promise(r=>server.close(r));release();throw err;}
 }
 module.exports={start,provision};

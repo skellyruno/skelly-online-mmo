@@ -42,6 +42,7 @@ jobs:
       - run: python3 server/build.py build/zone.wasm
       - run: node server/test_zone.cjs build/zone.wasm
       - run: node server/test_cluster.cjs build/zone.wasm
+      - run: node server/test_journal.cjs build/zone.wasm
       - run: cmake -S . -B build/view -DCMAKE_BUILD_TYPE=Release && cmake --build build/view --target zone_snapshot_driver --parallel 2
       - run: node server/test_native_view.cjs build/zone.wasm build/view/zone_snapshot_driver
       - run: python3 experiments/crossover_smoke.py

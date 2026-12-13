@@ -170,8 +170,8 @@ void ASkellyCampaignPawn::Tick(float Delta){
     if(bOnlineMode){
         if(!Zone)return;RefreshOnline();const double Time=GetWorld()->GetTimeSeconds();
         if(Zone->View().busy())return;
-        if(Zone->View().needsSync()){bPendingAction=false;if(Time>=NextPoll){Zone->Poll();NextPoll=Time+0.5;}return;}
-        if(bPendingAction){if(Zone->Action(PendingAction,PendingNote))bPendingAction=false;else if(Zone->View().state().complete)bPendingAction=false;return;}
+        if(Zone->View().needsSync()){InputBuffer.clear();if(Time>=NextPoll){Zone->Poll();NextPoll=Time+0.5;}return;}
+        if(!InputBuffer.empty()){const auto Cmd=InputBuffer.front();if(Zone->Action(Cmd.action,Cmd.note))InputBuffer.pop();else if(Zone->View().state().complete)InputBuffer.clear();return;}
         if(Time>=NextAction){if(auto* PC=Cast<APlayerController>(GetController())){
             Action A=Action::wait;
             if(PC->IsInputKeyDown(EKeys::W)||PC->IsInputKeyDown(EKeys::Up))A=Action::north;
@@ -185,7 +185,7 @@ void ASkellyCampaignPawn::Tick(float Delta){
     if(Session.campaign().finished()||Session.full())return;
     const double Now=GetWorld()->GetTimeSeconds();if(Now<NextAction)return;
     Action A=Action::wait;int Note=0;
-    if(bPendingAction){A=PendingAction;Note=PendingNote;bPendingAction=false;}
+    if(!InputBuffer.empty()){const auto Cmd=InputBuffer.front();A=Cmd.action;Note=Cmd.note;InputBuffer.pop();}
     else if(auto* PC=Cast<APlayerController>(GetController())){
         if(PC->IsInputKeyDown(EKeys::W)||PC->IsInputKeyDown(EKeys::Up))A=Action::north;
         else if(PC->IsInputKeyDown(EKeys::S)||PC->IsInputKeyDown(EKeys::Down))A=Action::south;
@@ -198,7 +198,7 @@ void ASkellyCampaignPawn::Tick(float Delta){
     NextAction=Now+.45;LastResult=int32(Session.act(A,Note));Refresh(A==Action::respawn);
     if(A==Action::interact||A==Action::respawn||Session.count()-LastSavedCount>=12)SaveCheckpoint();
 }
-void ASkellyCampaignPawn::Act(Action A,int Note){if(!GetWorld()||GetNetMode()!=NM_Standalone)return;if(bPendingAction||(bOnlineMode&&(!Zone||Zone->View().needsSync()||Zone->View().state().complete)))return;PendingAction=A;PendingNote=Note;bPendingAction=true;}
+void ASkellyCampaignPawn::Act(Action A,int Note){if(!GetWorld()||GetNetMode()!=NM_Standalone)return;if(bOnlineMode&&(!Zone||Zone->View().needsSync()||Zone->View().state().complete))return;InputBuffer.push(A,Note);}
 void ASkellyCampaignPawn::SetupPlayerInputComponent(UInputComponent* Input){Super::SetupPlayerInputComponent(Input);
 #define B(Key,Fn) Input->BindKey(EKeys::Key,IE_Pressed,this,&ASkellyCampaignPawn::Fn)
     B(W,North);B(S,South);B(A,West);B(D,East);B(Up,North);B(Down,South);B(Left,West);B(Right,East);B(E,Interact);B(F,Pulse);B(SpaceBar,Dodge);B(R,Rest);B(T,Return);B(Period,Wait);B(One,N0);B(Two,N1);B(Three,N2);B(Four,N3);B(Five,N4);B(Six,N5);B(Seven,N6);B(Eight,N7);B(Nine,N8);B(Zero,N9);B(Hyphen,N10);B(Equals,N11);
