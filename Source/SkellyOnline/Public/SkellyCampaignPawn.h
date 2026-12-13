@@ -6,10 +6,13 @@
 #include "CampaignSave.h"
 #include "ScoreMix.h"
 #include "ActionBuffer.h"
+#include "ActionDungeon.h"
 #include "SkellyCampaignPawn.generated.h"
 
 class UInstancedStaticMeshComponent;
 class UStaticMeshComponent;
+class USkeletalMeshComponent;
+class UAnimSequence;
 class USpringArmComponent;
 class UCameraComponent;
 class UPointLightComponent;
@@ -31,11 +34,18 @@ public:
     int32 GetLastResult()const{return LastResult;}
     const FSkellyZoneClient* GetZone() const {return Zone.Get();}
     bool IsOnlineMode() const {return bOnlineMode;}
+    bool IsActionMode() const {return bActionMode;}
+    bool IsActionDuo() const {return bActionDuo;}
+    const skelly::action::Dungeon& GetActionDungeon() const {return ActionRun;}
 private:
     UPROPERTY() TObjectPtr<USceneComponent> Pivot;
     UPROPERTY() TObjectPtr<USceneComponent> VisualRoot;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Head;
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Rig;
+    UPROPERTY() TArray<TObjectPtr<UAnimSequence>> RigClips;
+    int32 ActiveRigClip=-1;
+    bool bRigReady=false;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Companion;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Columns;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Portals;
@@ -59,6 +69,14 @@ private:
     std::size_t LastSavedCount=0;
     bool bSmokeMode=false;
     bool bOnlineMode=false;
+    bool bActionMode=false, bActionDuo=false;
+    skelly::action::Dungeon ActionRun;
+    std::array<skelly::action::Input,2> ActionInputs{};
+    std::array<bool,2> ActionStrikeQueued{};
+    double ActionAccumulator=0;
+    void RefreshAction(bool Rebuild);
+    void TickAction(float Delta);
+    void Waltz(); void PartnerStrike(); void PartnerInteract(); void PartnerDodge(); void PartnerWaltz();
     TSharedPtr<FSkellyZoneClient> Zone;
     double NextPoll=0;
     int32 ShownOnlineTick=-1;

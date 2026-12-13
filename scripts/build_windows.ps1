@@ -1,4 +1,4 @@
-param([string]$EngineRoot=$env:UE_ROOT,[string]$Output='')
+param([string]$EngineRoot=$env:UE_ROOT,[string]$Output='',[switch]$IncludeRigCandidate)
 $ErrorActionPreference='Stop'
 $Project=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (!$EngineRoot) {
@@ -31,6 +31,13 @@ Invoke-Checked $Editor @($Uproject,'-run=pythonscript',"-script=$(Join-Path $PSS
 foreach($Marker in @('SKELLY_NATIVE_MAP_READY','SKELLY_SCORE_ASSETS_READY','SKELLY_GEOMETRY_ASSETS_READY')) {if (!(Test-Path $ImportLog) -or !(Select-String -LiteralPath $ImportLog -SimpleMatch $Marker -Quiet)) {throw "Asset generation did not finish: $Marker ($ImportLog)"}}
 foreach($Asset in @('Audio/Explore','Audio/Combat','Audio/Ritual','Geometry/Column','Geometry/Portal','Geometry/Shrine','Geometry/Hood','Geometry/Mantle')) {if (!(Test-Path (Join-Path $Project "Content/Generated/Awakening/$Asset.uasset"))) {throw "Required generated asset missing: $Asset"}}
 if (!(Test-Path (Join-Path $Project 'Content\Maps\Awakening.umap'))) {throw 'Map generation did not produce the required asset'}
+if ($IncludeRigCandidate) {
+    $RigLog=Join-Path $ImportDir ('rig-'+[guid]::NewGuid().ToString()+'.log')
+    Invoke-Checked $Editor @($Uproject,'-run=pythonscript',"-script=$(Join-Path $PSScriptRoot 'import_rig_candidate.py')",'-unattended','-nullrhi','-nosplash',"-abslog=$RigLog")
+    if (!(Test-Path $RigLog) -or !(Select-String -LiteralPath $RigLog -SimpleMatch 'SKELLY_RIG_CANDIDATE_READY mesh=1 clips=6' -Quiet)) {throw "Skeletal candidate import failed: $RigLog"}
+    foreach($Asset in @('Returned','Idle','Walk','Run','Cast','Dodge','Hit')) {if (!(Test-Path (Join-Path $Project "Content/Generated/Awakening/Character/$Asset.uasset"))) {throw "Required rig asset missing: $Asset"}}
+}
+
 Invoke-Checked $Uat @('BuildCookRun',"-project=$Uproject",'-platform=Win64','-clientconfig=Development','-build','-cook','-stage','-pak','-package','-archive',"-archivedirectory=$Output",'-map=/Game/Maps/Awakening','-unattended','-utf8output')
 $Exe=Get-ChildItem $Output -Recurse -Filter 'SkellyOnline*.exe' | Where-Object {$_.DirectoryName -match '[\\/]Binaries[\\/]Win64$' -and $_.Name -notmatch 'CrashReport'} | Select-Object -First 1
 if (!$Exe) {throw 'Packaging did not produce the expected game binary'}
@@ -38,7 +45,13 @@ if (!$Exe) {throw 'Packaging did not produce the expected game binary'}
 $SmokeDir=Join-Path $Project 'build\native-smoke'
 New-Item -ItemType Directory -Force -Path $SmokeDir | Out-Null
 $SmokeLog=Join-Path $SmokeDir ('campaign-'+[guid]::NewGuid().ToString()+'.log')
-$Smoke=Start-Process -FilePath $Exe.FullName -WorkingDirectory $Exe.DirectoryName -ArgumentList @('-nullrhi','-nosound','-unattended','-nosplash','-SkellySmoke',"-abslog=`"$SmokeLog`"") -PassThru
+$SmokeArgs=@('-nullrhi','-nosound','-unattended','-nosplash','-SkellySmoke',"-abslog=`"$SmokeLog`"")
+if ($IncludeRigCandidate) {$SmokeArgs+= '-SkellyRequireRig'}
+$Smoke=Start-Process -FilePath $Exe.FullName -WorkingDirectory $Exe.DirectoryName -ArgumentList $SmokeArgs -PassThru
 if (!$Smoke.WaitForExit(120000)) {Stop-Process -Id $Smoke.Id -Force;throw 'Packaged native campaign smoke timed out'}
 if ($Smoke.ExitCode -ne 0 -or !(Test-Path $SmokeLog) -or !(Select-String -LiteralPath $SmokeLog -SimpleMatch 'SKELLY_NATIVE_CAMPAIGN_SMOKE_PASS chapters=3 xp=450 relics=3' -Quiet)) {throw "Packaged native campaign smoke failed: $SmokeLog"}
-Write-Host "Package generated and headless campaign smoke passed: $($Exe.FullName). Physical graphics and interactive input still require validation."
+$ActionLog=Join-Path $SmokeDir ('action-'+[guid]::NewGuid().ToString()+'.log')
+$ActionSmoke=Start-Process -FilePath $Exe.FullName -WorkingDirectory $Exe.DirectoryName -ArgumentList @('-nullrhi','-nosound','-unattended','-nosplash','-SkellyActionSmoke',"-abslog=`"$ActionLog`"") -PassThru
+if (!$ActionSmoke.WaitForExit(120000)) {Stop-Process -Id $ActionSmoke.Id -Force;throw 'Packaged action dungeon smoke timed out'}
+if ($ActionSmoke.ExitCode -ne 0 -or !(Test-Path $ActionLog) -or !(Select-String -LiteralPath $ActionLog -SimpleMatch 'SKELLY_NATIVE_ACTION_SMOKE_PASS phases=3 waltzes=1 rewards=2' -Quiet)) {throw "Packaged action dungeon smoke failed: $ActionLog"}
+Write-Host "Package generated and both headless smoke tests passed: $($Exe.FullName). Physical graphics and interactive input still require validation."

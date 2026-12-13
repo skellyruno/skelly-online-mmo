@@ -50,8 +50,9 @@ jobs:
       - run: python3 tests/test_score.py
       - run: python3 tests/test_geometry.py
       - run: python3 tests/test_character_rig.py
-      - run: cmake --build build/view --target export_layouts --parallel 2 && build/view/export_layouts > build/layouts.json
+      - run: cmake --build build/view --target export_layouts check_action_layout --parallel 2 && build/view/export_layouts > build/layouts.json
       - run: node tests/world_editor_tests.cjs build/layouts.json
+      - run: python3 tests/test_action_layout.py build/view/export_layouts build/view/check_action_layout
       - run: python3 tools/build_world_editor.py build/view/export_layouts build/world-foundry.html
       - run: g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -DSKELLY_COMBAT_TEST experiments/combat_smoke.cpp -o /tmp/combat && /tmp/combat
       - run: g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -DSKELLY_RESONANCE_TEST experiments/resonance_smoke.cpp -o /tmp/resonance && /tmp/resonance

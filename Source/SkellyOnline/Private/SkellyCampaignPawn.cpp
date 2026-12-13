@@ -1,5 +1,7 @@
 #include "SkellyCampaignPawn.h"
 #include "CampaignSmoke.h"
+#include "ActionLayoutIO.h"
+#include "ActionDungeonSmoke.h"
 #include "SkellyZoneClient.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -15,6 +17,10 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Animation/AnimSequence.h"
+#include "Containers/StringConv.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/StaticMesh.h"
@@ -44,6 +50,7 @@ ASkellyCampaignPawn::ASkellyCampaignPawn(){
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Mat(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));BaseMaterial=Mat.Object;
     Body=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));Body->SetupAttachment(VisualRoot);Body->SetStaticMesh(Cube.Object);Body->SetRelativeLocation(FVector(0,0,65));Body->SetRelativeScale3D(FVector(.48,.38,1.05));Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Head=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Head"));Head->SetupAttachment(VisualRoot);Head->SetStaticMesh(Sphere.Object);Head->SetRelativeLocation(FVector(0,0,143));Head->SetRelativeScale3D(FVector(.48,.48,.51));Head->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Rig=CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Rig"));Rig->SetupAttachment(VisualRoot);Rig->SetCollisionEnabled(ECollisionEnabled::NoCollision);Rig->SetVisibility(false);
     auto Make=[&](const TCHAR* Name,UStaticMesh* Mesh){auto* C=CreateDefaultSubobject<UInstancedStaticMeshComponent>(FName(Name));C->SetupAttachment(Pivot);C->SetAbsolute(true,true,true);C->SetStaticMesh(Mesh);C->SetMobility(EComponentMobility::Movable);C->SetCollisionEnabled(ECollisionEnabled::NoCollision);return C;};
     Floor=Make(TEXT("Floor"),Cube.Object);Walls=Make(TEXT("Walls"),Cube.Object);Relics=Make(TEXT("Relics"),Sphere.Object);Guardian=Make(TEXT("Guardian"),Sphere.Object);Warning=Make(TEXT("Warning"),Cube.Object);Keeper=Make(TEXT("Keeper"),Sphere.Object);Companion=Make(TEXT("Companion"),Sphere.Object);Columns=Make(TEXT("Columns"),nullptr);Portals=Make(TEXT("Portals"),nullptr);
     Arm=CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));Arm->SetupAttachment(Pivot);Arm->TargetArmLength=680;Arm->SetRelativeLocation(FVector(0,0,100));Arm->SetRelativeRotation(FRotator(-46,-90,0));Arm->bDoCollisionTest=false;Arm->bEnableCameraLag=true;Arm->CameraLagSpeed=12;
@@ -66,7 +73,7 @@ void ASkellyCampaignPawn::LoadCheckpoint(){
     LastSavedCount=Session.count();
 }
 void ASkellyCampaignPawn::SaveCheckpoint(){
-    if(bSmokeMode||bOnlineMode||!GetWorld()||GetNetMode()!=NM_Standalone||Session.count()==LastSavedCount)return;
+    if(bSmokeMode||bOnlineMode||bActionMode||!GetWorld()||GetNetMode()!=NM_Standalone||Session.count()==LastSavedCount)return;
     const int32 Next=SaveSlot==0?1:0;const FString Path=CheckpointPath(Next);
     IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path),true);
     const auto Encoded=Session.save();TArray<uint8> Bytes;Bytes.Append(Encoded.data(),static_cast<int32>(Encoded.size()));
@@ -78,12 +85,27 @@ void ASkellyCampaignPawn::SaveCheckpoint(){
 void ASkellyCampaignPawn::EndPlay(const EEndPlayReason::Type Reason){if(Zone)Zone->Stop();for(const auto& Layer:ScoreLayers)if(Layer)Layer->Stop();SaveCheckpoint();Super::EndPlay(Reason);}
 void ASkellyCampaignPawn::BeginPlay(){
     Super::BeginPlay();
-    bSmokeMode=FParse::Param(FCommandLine::Get(),TEXT("SkellySmoke"));
+    const bool bActionSmoke=FParse::Param(FCommandLine::Get(),TEXT("SkellyActionSmoke"));
+    bSmokeMode=bActionSmoke||FParse::Param(FCommandLine::Get(),TEXT("SkellySmoke"));
+    if(bActionSmoke&&GetNetMode()==NM_Standalone){
+        const auto Result=skelly::action::runSmoke();
+        if(Result.success)UE_LOG(LogTemp,Display,TEXT("SKELLY_NATIVE_ACTION_SMOKE_PASS phases=3 waltzes=1 rewards=2"));
+        else UE_LOG(LogTemp,Error,TEXT("SKELLY_NATIVE_ACTION_SMOKE_FAIL"));
+        FPlatformMisc::RequestExitWithStatus(false,Result.success?0:1);return;
+    }
     if(bSmokeMode&&GetNetMode()==NM_Standalone){
         CampaignSave Test;const auto Result=run_campaign_smoke(Test);const auto Encoded=Test.save();CampaignSave Replay;
         bool AssetsReady=true;
         for(const TCHAR* Name:{TEXT("Explore"),TEXT("Combat"),TEXT("Ritual")}){const FString Path=FString::Printf(TEXT("/Game/Generated/Awakening/Audio/%s.%s"),Name,Name);if(!LoadObject<USoundWave>(nullptr,*Path))AssetsReady=false;}
         for(const TCHAR* Name:{TEXT("Column"),TEXT("Portal"),TEXT("Shrine"),TEXT("Hood"),TEXT("Mantle")}){const FString Path=FString::Printf(TEXT("/Game/Generated/Awakening/Geometry/%s.%s"),Name,Name);if(!LoadObject<UStaticMesh>(nullptr,*Path))AssetsReady=false;}
+        if(FParse::Param(FCommandLine::Get(),TEXT("SkellyRequireRig"))){
+            auto* Mesh=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Generated/Awakening/Character/Returned.Returned"));
+            if(!Mesh||!Mesh->GetSkeleton())AssetsReady=false;
+            else for(const TCHAR* Clip:{TEXT("Idle"),TEXT("Walk"),TEXT("Run"),TEXT("Cast"),TEXT("Dodge"),TEXT("Hit")}){
+                const FString Path=FString::Printf(TEXT("/Game/Generated/Awakening/Character/%s.%s"),Clip,Clip);
+                auto* Anim=LoadObject<UAnimSequence>(nullptr,*Path);if(!Anim||Anim->GetSkeleton()!=Mesh->GetSkeleton())AssetsReady=false;
+            }
+        }
         const bool Success=AssetsReady&&Result.success&&Replay.load(Encoded.data(),Encoded.size())&&Replay.campaign().finished()&&Replay.campaign().xp()==450&&Replay.campaign().relics()==3;
         if(Success)UE_LOG(LogTemp,Display,TEXT("SKELLY_NATIVE_CAMPAIGN_SMOKE_PASS chapters=3 xp=450 relics=3"));
         else UE_LOG(LogTemp,Error,TEXT("SKELLY_NATIVE_CAMPAIGN_SMOKE_FAIL"));
@@ -91,14 +113,28 @@ void ASkellyCampaignPawn::BeginPlay(){
     }
     // Explicit mode switch; never silently fall back to offline progression on a connection failure.
     bOnlineMode=FParse::Param(FCommandLine::Get(),TEXT("SkellyOnline"));
+    bActionDuo=!bOnlineMode&&GetNetMode()==NM_Standalone&&FParse::Param(FCommandLine::Get(),TEXT("SkellyActionDuo"));
+    bActionMode=!bOnlineMode&&GetNetMode()==NM_Standalone&&(bActionDuo||FParse::Param(FCommandLine::Get(),TEXT("SkellyAction")));
+    if(bActionMode){
+        auto Map=skelly::action::defaultLayout();FString MapPath;
+        if(FParse::Value(FCommandLine::Get(),TEXT("SkellyActionMap="),MapPath)){
+            FString Text;const auto Bytes=IFileManager::Get().FileSize(*MapPath);
+            bool Valid=false;if(Bytes>0&&Bytes<=20000&&FFileHelper::LoadFileToString(Text,*MapPath)){
+                const FTCHARToUTF8 Utf(*Text);Valid=skelly::action::readLayout(std::string_view(Utf.Get(),static_cast<std::size_t>(Utf.Length())),Map);}
+            if(!Valid){UE_LOG(LogTemp,Error,TEXT("SKELLY_ACTION_MAP_INVALID"));FPlatformMisc::RequestExitWithStatus(false,1);return;}
+        }
+        ActionRun=skelly::action::Dungeon(Map,bActionDuo?2u:1u);
+    }
     if(bOnlineMode){int32 Port=8787;FParse::Value(FCommandLine::Get(),TEXT("SkellyPort="),Port);
         Zone=MakeShared<FSkellyZoneClient>();
         if(!Zone->Configure(Port,FPlatformMisc::GetEnvironmentVariable(TEXT("SKELLY_ZONE_TOKEN"))))Zone.Reset();
-    }else if(GetNetMode()==NM_Standalone)LoadCheckpoint();
+    }else if(!bActionMode&&GetNetMode()==NM_Standalone)LoadCheckpoint();
     LoadGeometry();
     Colour(Body,BaseMaterial,FLinearColor(.09,.12,.13));Colour(Head,BaseMaterial,FLinearColor(.68,.68,.58));Colour(Floor,BaseMaterial,FLinearColor(.10,.15,.13));Colour(Walls,BaseMaterial,FLinearColor(.23,.25,.24));Colour(Relics,BaseMaterial,FLinearColor(.1,1,.35));Colour(Guardian,BaseMaterial,FLinearColor(.75,.17,.13));Colour(Warning,BaseMaterial,FLinearColor(1,.35,.05));Colour(Keeper,BaseMaterial,FLinearColor(.65,.52,.24));Colour(Companion,BaseMaterial,FLinearColor(.34,.60,.95));Colour(Columns,BaseMaterial,FLinearColor(.16,.19,.18));Colour(Portals,BaseMaterial,FLinearColor(.21,.24,.23));
     for(auto* C:{Floor.Get(),Walls.Get(),Relics.Get(),Guardian.Get(),Warning.Get(),Keeper.Get(),Companion.Get(),Columns.Get(),Portals.Get()})C->SetWorldTransform(FTransform::Identity);
-    if(bOnlineMode){if(Zone)Zone->Poll();}else Refresh(true);
+    if(bOnlineMode){if(Zone)Zone->Poll();}
+    else if(bActionMode){Warning->SetStaticMesh(Guardian->GetStaticMesh());RefreshAction(true);}
+    else Refresh(true);
     StartScore();
 }
 void ASkellyCampaignPawn::Refresh(bool Snap){
@@ -114,6 +150,38 @@ void ASkellyCampaignPawn::Refresh(bool Snap){
     if(W.target()>=0)Warning->AddInstance(Shape(W.strike(),3,FVector(1.8,1.8,.06)),true);
     Destination=At(P.pos);if(Snap)SetActorLocation(Destination);
 }
+void ASkellyCampaignPawn::RefreshAction(bool Rebuild){
+    const auto& Map=ActionRun.layout();const auto& Hero=ActionRun.hero(0);const auto& Boss=ActionRun.boss();
+    auto Position=[](skelly::action::Vec V,double Z=0){return FVector(V.x,V.y,Z);};
+    if(Rebuild){Floor->ClearInstances();Walls->ClearInstances();Keeper->ClearInstances();Columns->ClearInstances();Portals->ClearInstances();
+        for(int Y=0;Y<Map.height;++Y)for(int X=0;X<Map.width;++X){Point P{X,Y};
+            if(Map.open(X,Y))Floor->AddInstance(Shape(P,-22,FVector(2,2,.4)),true);
+            else Walls->AddInstance(Shape(P,90,FVector(2,2,2.2)),true);
+        }
+    }
+    Relics->ClearInstances();Guardian->ClearInstances();Warning->ClearInstances();Companion->ClearInstances();
+    for(unsigned I=0;I<3;++I){const bool First=(Hero.shards&(1u<<I))!=0;const bool Second=!bActionDuo||(ActionRun.hero(1).shards&(1u<<I))!=0;
+        if(!First||!Second)Relics->AddInstance(FTransform(FRotator::ZeroRotator,Position(skelly::action::centre(Map.objectives[I]),bCustomRelics?0:65),bCustomRelics?FVector(.65):FVector(.5,.5,.75)),true);}
+    if(Boss.hp>0)Guardian->AddInstance(FTransform(FRotator::ZeroRotator,Position(Boss.pos,95),FVector(1.1,1.1,1.8)),true);
+    if(Boss.telegraph){const double Diameter=2.*ActionRun.warningRadius()/100.;Warning->AddInstance(FTransform(FRotator::ZeroRotator,Position(Boss.warning,8),FVector(Diameter,Diameter,.12)),true);}
+    if(bActionDuo)Companion->AddInstance(FTransform(FRotator::ZeroRotator,Position(ActionRun.hero(1).pos,85),FVector(.48,.48,1.55)),true);
+    Destination=Position(Hero.pos);if(Rebuild)SetActorLocation(Destination);
+}
+void ASkellyCampaignPawn::TickAction(float Delta){
+    if(ActionRun.victory()||ActionRun.defeated()){ActionAccumulator=0;return;}
+    auto* PC=Cast<APlayerController>(GetController());if(!PC)return;
+    auto Key=[&](const FKey& K){return PC->IsInputKeyDown(K);};
+    auto& P=ActionInputs[0];P.x=int(Key(EKeys::D)||Key(EKeys::Right))-int(Key(EKeys::A)||Key(EKeys::Left));P.y=int(Key(EKeys::S)||Key(EKeys::Down))-int(Key(EKeys::W)||Key(EKeys::Up));const bool FirstHeld=Key(EKeys::F);P.strike=FirstHeld||ActionStrikeQueued[0];
+    if(bActionDuo){auto& Q=ActionInputs[1];Q.x=int(Key(EKeys::L))-int(Key(EKeys::J));Q.y=int(Key(EKeys::K))-int(Key(EKeys::I));Q.strike=Key(EKeys::U)||ActionStrikeQueued[1];}
+    ActionAccumulator+=FMath::Clamp(double(Delta),0.,.25);bool Changed=false;
+    while(ActionAccumulator>=.05){ActionAccumulator-=.05;ActionRun.step(ActionInputs);Changed=true;for(auto& In:ActionInputs){In.dodge=false;In.interact=false;In.waltz=false;}ActionStrikeQueued={};ActionInputs[0].strike=FirstHeld;ActionInputs[1].strike=bActionDuo&&Key(EKeys::U);}
+    if(Changed)RefreshAction(false);
+}
+void ASkellyCampaignPawn::Waltz(){if(bActionMode)ActionInputs[0].waltz=true;}
+void ASkellyCampaignPawn::PartnerStrike(){if(bActionDuo)ActionStrikeQueued[1]=true;}
+void ASkellyCampaignPawn::PartnerInteract(){if(bActionDuo)ActionInputs[1].interact=true;}
+void ASkellyCampaignPawn::PartnerDodge(){if(bActionDuo)ActionInputs[1].dodge=true;}
+void ASkellyCampaignPawn::PartnerWaltz(){if(bActionDuo)ActionInputs[1].waltz=true;}
 void ASkellyCampaignPawn::RefreshOnline(){
     if(!Zone||!Zone->View().ready())return;
     const auto& S=Zone->View().state();const auto& P=S.actors[S.self];const auto& Other=S.actors[1-S.self];
@@ -137,6 +205,15 @@ void ASkellyCampaignPawn::LoadGeometry(){
     if(auto* M=Load(TEXT("Hood"))){Head->SetStaticMesh(M);Head->SetRelativeScale3D(FVector(.8));Head->SetRelativeLocation(FVector(0,0,139));}
     if(auto* M=Load(TEXT("Shrine"))){Relics->SetStaticMesh(M);bCustomRelics=true;}
     Columns->SetStaticMesh(Load(TEXT("Column")));Portals->SetStaticMesh(Load(TEXT("Portal")));
+    // Optional validated rig only; missing/incompatible assets preserve the existing visual fallback.
+    auto* Mesh=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Generated/Awakening/Character/Returned.Returned"));
+    if(Mesh&&Mesh->GetSkeleton()){
+        for(const TCHAR* Clip:{TEXT("Idle"),TEXT("Walk"),TEXT("Run"),TEXT("Cast"),TEXT("Dodge"),TEXT("Hit")}){
+            const FString Path=FString::Printf(TEXT("/Game/Generated/Awakening/Character/%s.%s"),Clip,Clip);
+            auto* Anim=LoadObject<UAnimSequence>(nullptr,*Path);if(!Anim||Anim->GetSkeleton()!=Mesh->GetSkeleton()){RigClips.Reset();break;}RigClips.Add(Anim);
+        }
+        if(RigClips.Num()==6){Rig->SetSkeletalMeshAsset(Mesh);Rig->SetRelativeLocation(FVector::ZeroVector);Rig->SetVisibility(true);Body->SetVisibility(false);Head->SetVisibility(false);bRigReady=true;}
+    }
 }
 void ASkellyCampaignPawn::Decorate(){
     Columns->ClearInstances();Portals->ClearInstances();
@@ -148,7 +225,11 @@ void ASkellyCampaignPawn::Decorate(){
 void ASkellyCampaignPawn::AnimateVisual(float Delta){
     const FVector Diff=Destination-GetActorLocation();const bool Moving=Diff.SizeSquared2D()>25;
     if(Moving){Stride+=Delta*12.f;const FRotator Face(0,Diff.Rotation().Yaw,0);VisualRoot->SetRelativeRotation(FMath::RInterpTo(VisualRoot->GetRelativeRotation(),Face,Delta,12));}
-    const float Bob=Moving?3.f*FMath::Sin(Stride):0.f;
+    if(bRigReady){int32 Clip=Moving?1:0;
+        if(bActionMode){const auto& Hero=ActionRun.hero(0);if(Hero.invulnerable)Clip=4;else if(Hero.cooldown>=7)Clip=3;}
+        if(ActiveRigClip!=Clip){ActiveRigClip=Clip;Rig->PlayAnimation(RigClips[Clip].Get(),Clip<=2);}
+    }
+    const float Bob=Moving&&!bRigReady?3.f*FMath::Sin(Stride):0.f;
     VisualRoot->SetRelativeLocation(FMath::VInterpTo(VisualRoot->GetRelativeLocation(),FVector(0,0,Bob),Delta,14));
 }
 void ASkellyCampaignPawn::StartScore(){
@@ -160,13 +241,15 @@ void ASkellyCampaignPawn::StartScore(){
 }
 void ASkellyCampaignPawn::UpdateScore(float Delta){
     if(ScoreLayers.Num()!=3)return;bool Combat=false,Ritual=false;
-    if(bOnlineMode){if(Zone&&Zone->View().ready()){const auto& S=Zone->View().state();const auto& P=S.actors[S.self];Combat=P.stage==2&&S.enemyHp>0&&P.hp>0;Ritual=S.chapter>0&&P.stage==1&&P.shards==3&&!P.seal&&distance(P.pos,S.markers[2])==0;}}
+    if(bActionMode){Combat=ActionRun.hero(0).shards==7&&!ActionRun.victory()&&!ActionRun.defeated();Ritual=ActionRun.hero(0).waltzReady>0;}
+    else if(bOnlineMode){if(Zone&&Zone->View().ready()){const auto& S=Zone->View().state();const auto& P=S.actors[S.self];Combat=P.stage==2&&S.enemyHp>0&&P.hp>0;Ritual=S.chapter>0&&P.stage==1&&P.shards==3&&!P.seal&&distance(P.pos,S.markers[2])==0;}}
     else{const auto& C=Session.campaign();const auto& W=C.world();const auto& P=W.player(0);Combat=P.stage==2&&W.enemy_hp()>0&&P.hp>0;Ritual=C.chapter()>0&&P.stage==1&&P.collected==3&&!P.seal&&distance(P.pos,W.marker(2))==0;}
     Score.update(Delta,Combat,Ritual);for(int32 I=0;I<3;++I)if(ScoreLayers[I])ScoreLayers[I]->SetVolumeMultiplier(Score.gains[I]);
 }
 void ASkellyCampaignPawn::Tick(float Delta){
     Super::Tick(Delta);UpdateScore(Delta);AnimateVisual(Delta);SetActorLocation(FMath::VInterpTo(GetActorLocation(),Destination,Delta,12));
     if(bSmokeMode||!GetWorld()||GetNetMode()!=NM_Standalone)return;
+    if(bActionMode){TickAction(Delta);return;}
     if(bOnlineMode){
         if(!Zone)return;RefreshOnline();const double Time=GetWorld()->GetTimeSeconds();
         if(Zone->View().busy())return;
@@ -198,10 +281,10 @@ void ASkellyCampaignPawn::Tick(float Delta){
     NextAction=Now+.45;LastResult=int32(Session.act(A,Note));Refresh(A==Action::respawn);
     if(A==Action::interact||A==Action::respawn||Session.count()-LastSavedCount>=12)SaveCheckpoint();
 }
-void ASkellyCampaignPawn::Act(Action A,int Note){if(!GetWorld()||GetNetMode()!=NM_Standalone)return;if(bOnlineMode&&(!Zone||Zone->View().needsSync()||Zone->View().state().complete))return;InputBuffer.push(A,Note);}
+void ASkellyCampaignPawn::Act(Action A,int Note){if(!GetWorld()||GetNetMode()!=NM_Standalone)return;if(bActionMode){if(A==Action::respawn&&(ActionRun.victory()||ActionRun.defeated())){ActionRun=skelly::action::Dungeon(ActionRun.layout(),bActionDuo?2u:1u);ActionInputs={};ActionStrikeQueued={};ActionAccumulator=0;RefreshAction(true);}else if(A==Action::pulse)ActionStrikeQueued[0]=true;else if(A==Action::interact)ActionInputs[0].interact=true;else if(A==Action::dodge)ActionInputs[0].dodge=true;return;}if(bOnlineMode&&(!Zone||Zone->View().needsSync()||Zone->View().state().complete))return;InputBuffer.push(A,Note);}
 void ASkellyCampaignPawn::SetupPlayerInputComponent(UInputComponent* Input){Super::SetupPlayerInputComponent(Input);
 #define B(Key,Fn) Input->BindKey(EKeys::Key,IE_Pressed,this,&ASkellyCampaignPawn::Fn)
-    B(W,North);B(S,South);B(A,West);B(D,East);B(Up,North);B(Down,South);B(Left,West);B(Right,East);B(E,Interact);B(F,Pulse);B(SpaceBar,Dodge);B(R,Rest);B(T,Return);B(Period,Wait);B(One,N0);B(Two,N1);B(Three,N2);B(Four,N3);B(Five,N4);B(Six,N5);B(Seven,N6);B(Eight,N7);B(Nine,N8);B(Zero,N9);B(Hyphen,N10);B(Equals,N11);
+    B(W,North);B(S,South);B(A,West);B(D,East);B(Up,North);B(Down,South);B(Left,West);B(Right,East);B(E,Interact);B(F,Pulse);B(SpaceBar,Dodge);B(R,Rest);B(T,Return);B(Period,Wait);B(One,N0);B(Two,N1);B(Three,N2);B(Four,N3);B(Five,N4);B(Six,N5);B(Seven,N6);B(Eight,N7);B(Nine,N8);B(Zero,N9);B(Hyphen,N10);B(Equals,N11);B(G,Waltz);B(U,PartnerStrike);B(P,PartnerInteract);B(O,PartnerDodge);B(H,PartnerWaltz);
 #undef B
 }
 #define ACT(Fn,Name) void ASkellyCampaignPawn::Fn(){Act(Action::Name);}
@@ -212,7 +295,27 @@ NOTE(0) NOTE(1) NOTE(2) NOTE(3) NOTE(4) NOTE(5) NOTE(6) NOTE(7) NOTE(8) NOTE(9) 
 #undef NOTE
 ASkellyCampaignMode::ASkellyCampaignMode(){DefaultPawnClass=ASkellyCampaignPawn::StaticClass();HUDClass=ASkellyCampaignHUD::StaticClass();}
 void ASkellyCampaignMode::BeginPlay(){Super::BeginPlay();if(auto* Sun=GetWorld()->SpawnActor<ADirectionalLight>(FVector(0,0,1200),FRotator(-50,-35,0))){Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);Sun->GetLightComponent()->SetIntensity(3.0f);Sun->GetLightComponent()->SetLightColor(FLinearColor(.65,.77,.95));}}
-void ASkellyCampaignHUD::DrawHUD(){Super::DrawHUD();const auto* P=Cast<ASkellyCampaignPawn>(GetOwningPawn());if(!Canvas||!P||!GEngine)return;if(P->IsOnlineMode()){
+void ASkellyCampaignHUD::DrawHUD(){Super::DrawHUD();const auto* P=Cast<ASkellyCampaignPawn>(GetOwningPawn());if(!Canvas||!P||!GEngine)return;
+    if(P->IsActionMode()){
+        const auto& D=P->GetActionDungeon();const auto& H=D.hero(0);const auto& B=D.boss();
+        const float Width=float(Canvas->SizeX),Height=float(Canvas->SizeY),Panel=FMath::Min(380.f,Width-24.f);
+        DrawRect(FLinearColor(.015,.025,.02,.88),12,12,Panel,100);
+        DrawText(TEXT("AWAKENING / THE GUARDIAN TRIAL"),FLinearColor(.65,1,.76),24,20,GEngine->GetSmallFont(),1.2);
+        DrawText(D.victory()?TEXT("Trial complete - T to retry"):D.defeated()?TEXT("Returned to the Veil - T to retry"):H.shards==7?TEXT("Defeat the guardian"):TEXT("Recover the three fragments"),FLinearColor::White,24,49,GEngine->GetSmallFont(),1.05);
+        DrawText(FString::Printf(TEXT("Fragments %d/3   Waltzes %u"),int(bool(H.shards&1))+int(bool(H.shards&2))+int(bool(H.shards&4)),D.waltzes()),FLinearColor(.8,.9,.8),24,76,GEngine->GetSmallFont(),1.05);
+        DrawRect(FLinearColor(.015,.025,.02,.88),12,Height-95,Panel,83);
+        DrawText(FString::Printf(TEXT("HP %d   Pulse %d"),H.hp,H.pulse),FLinearColor::White,24,Height-89,GEngine->GetSmallFont(),1.1);
+        DrawRect(FLinearColor(.08,.12,.08),24,Height-63,Panel-24,9);DrawRect(FLinearColor(.22,.75,.40),24,Height-63,(Panel-24)*float(H.hp)/100.f,9);
+        DrawRect(FLinearColor(.12,.10,.17),24,Height-45,Panel-24,9);DrawRect(FLinearColor(.48,.36,.78),24,Height-45,(Panel-24)*float(H.pulse)/100.f,9);
+        if(H.shards==7&&!D.victory()){
+            const float BW=FMath::Min(440.f,Width*.45f),BX=(Width-BW)*.5f;
+            DrawRect(FLinearColor(.08,.025,.025,.94),BX,126,BW,12);DrawRect(FLinearColor(.75,.18,.12),BX,126,BW*float(B.hp)/float(B.maxHP),12);
+            DrawText(FString::Printf(TEXT("Guardian / phase %d   %d/%d"),B.phase,B.hp,B.maxHP),FLinearColor::White,BX,102,GEngine->GetSmallFont(),1.1);
+        }
+        DrawText(TEXT("WASD move | F strike | Space dodge | E interact | G Waltz"),FLinearColor(.85,.92,.85),24,Height-24,GEngine->GetSmallFont(),.9);
+        if(P->IsActionDuo())DrawText(FString::Printf(TEXT("Partner HP %d | IJKL move | U strike | O dodge | P interact | H Waltz"),D.hero(1).hp),FLinearColor(.65,.8,1),24,118,GEngine->GetSmallFont(),.95);
+        return;
+    }if(P->IsOnlineMode()){
         DrawRect(FLinearColor(.015,.02,.02,.94),12,12,FMath::Min(680.f,float(Canvas->SizeX)-24.f),150);
         const auto* Z=P->GetZone();DrawText(TEXT("SKELLY ONLINE / COOPERATIVE PARTY"),FLinearColor(.65,.9,.8),24,20,GEngine->GetMediumFont(),1.1);
         DrawText(Z?Z->Status():TEXT("Missing or invalid local party token / port"),FLinearColor::White,24,50,GEngine->GetSmallFont(),1.1);
