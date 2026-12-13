@@ -29,6 +29,11 @@ jobs:
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build --config Release --parallel 2
       - run: ctest --test-dir build -C Release --output-on-failure
+      - if: runner.os == 'Linux'
+        run: python3 server/test_action_zone.py build/libaction_zone.so
+      - if: runner.os == 'Windows'
+        run: python server/test_action_zone.py build/Release/action_zone.dll
+      - run: python server/test_spatial_grid.py
   network-and-wasm:
     runs-on: ubuntu-24.04
     steps:

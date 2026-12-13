@@ -1,0 +1,165 @@
+"""Opt-in loopback continuous-action trial; separate from persistent campaign.
+Two independent authenticated clients, authoritative fixed-step C++ shared library.
+No public hosting, durable rewards, or client-provided time/positions. Inputs expire
+at every simulation step; no catch-up storm after a stalled host.
+"""
+import ctypes as C
+import hmac
+import json
+import re
+import secrets
+import socket
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from spatial_grid import SpatialGrid
+
+TOKEN = re.compile(r'[A-Za-z0-9_-]{43}', re.ASCII)
+MAX_TICKS = 72000
+MAX_SEQ = 2147483647
+
+class Zone:
+    def __init__(self, library, *, realtime=True, port=0):
+        self.lib = C.CDLL(str(library))
+        self.lib.action_create.restype = C.c_void_p
+        self.lib.action_create.argtypes = []
+        self.lib.action_destroy.argtypes = [C.c_void_p]
+        self.lib.action_destroy.restype = None
+        self.lib.action_step.argtypes = [C.c_void_p,C.POINTER(C.c_int)]
+        self.lib.action_step.restype = C.c_int
+        self.lib.action_snapshot.argtypes = [C.c_void_p,C.POINTER(C.c_int),C.c_int]
+        self.lib.action_snapshot.restype = C.c_int
+        self.handle = self.lib.action_create()
+        if not self.handle: raise MemoryError('action_create')
+        self.tokens = [secrets.token_urlsafe(32),secrets.token_urlsafe(32)]
+        self.lock = threading.Lock()
+        self.stop = threading.Event()
+        self.grid = SpatialGrid(5000,3800,400)
+        self.pending = [None,None]
+        self.accepted = [0,0]
+        self.applied = [0,0]
+        self.clock = None
+        self.realtime = realtime
+        zone = self
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = 'HTTP/1.1'
+            def setup(self):
+                super().setup(); self.connection.settimeout(3);self.connection.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1)
+            def log_message(self,*args): pass # never log credentials
+            def respond(self,status,body):
+                data=json.dumps(body,separators=(',',':')).encode('ascii')
+                self.send_response(status);self.send_header('Content-Type','application/json');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(data)))
+                if self.close_connection:self.send_header('Connection','close')
+                self.end_headers()
+                try: self.wfile.write(data)
+                except (BrokenPipeError, ConnectionResetError): pass
+            def identity(self):
+                raw=self.headers.get('Authorization','')
+                if not raw.startswith('Bearer ') or not TOKEN.fullmatch(raw[7:]): return None
+                return next((i for i,t in enumerate(zone.tokens) if hmac.compare_digest(raw[7:],t)),None)
+            def do_GET(self):
+                i=self.identity()
+                if i is None: return self.respond(401,{'error':'unauthorized'})
+                if self.path not in ('/state','/nearby'): return self.respond(404,{'error':'route'})
+                with zone.lock:
+                    if zone.stop.is_set(): status,body=503,{'error':'stopped'}
+                    else: status,body=200,zone.nearby(i) if self.path=='/nearby' else zone.snapshot(i)
+                self.respond(status,body)
+            def do_POST(self):
+                i=self.identity()
+                if i is None: self.close_connection=True;return self.respond(401,{'error':'unauthorized'})
+                if self.path!='/input': self.close_connection=True;return self.respond(404,{'error':'route'})
+                if self.headers.get('Content-Type')!='application/json' or self.headers.get('Transfer-Encoding') is not None:
+                    self.close_connection=True;return self.respond(415,{'error':'json only'})
+                try:
+                    lengths=self.headers.get_all('Content-Length') or []
+                    if len(lengths)!=1: raise ValueError()
+                    n=int(lengths[0]);
+                    if not 1<=n<=256: self.close_connection=True;return self.respond(413,{'error':'size'})
+                    raw=self.rfile.read(n)
+                    if len(raw)!=n: raise ValueError()
+                    def unique(pairs):
+                        d={}
+                        for k,v in pairs:
+                            if k in d: raise ValueError('duplicate')
+                            d[k]=v
+                        return d
+                    cmd=json.loads(raw,object_pairs_hook=unique)
+                    if not isinstance(cmd,dict) or set(cmd)!={'sequence','input'}: raise ValueError()
+                    seq,v=cmd['sequence'],cmd['input']
+                    if type(seq) is not int or not 1<=seq<=MAX_SEQ or not isinstance(v,list) or len(v)!=6 or any(type(x) is not int for x in v) or any(x not in (-1,0,1) for x in v[:2]) or any(x not in (0,1) for x in v[2:]): raise ValueError()
+                except (ValueError,TimeoutError,UnicodeError,RecursionError): self.close_connection=True;return self.respond(400,{'error':'invalid input'})
+                with zone.lock:
+                    if zone.stop.is_set(): status,body=503,{'error':'stopped'}
+                    else:
+                        state=zone.snapshot(i)
+                        if state['state'][1] or state['state'][2] or state['state'][0]>=MAX_TICKS: status,body=409,{'error':'trial ended'}
+                        elif seq<=zone.accepted[i]: status,body=409,{'error':'replay'}
+                        elif zone.pending[i] is not None: status,body=429,{'error':'one input per tick'}
+                        else:
+                            zone.pending[i]=(seq,v);zone.accepted[i]=seq
+                            status,body=200,zone.snapshot(i)
+                self.respond(status,body)
+        class BoundedServer(ThreadingHTTPServer):
+            daemon_threads=False
+            block_on_close=True
+            slots=threading.BoundedSemaphore(8)
+            def process_request(self,request,address):
+                if not self.slots.acquire(blocking=False): self.shutdown_request(request);return
+                try: super().process_request(request,address)
+                except BaseException: self.slots.release();raise
+            def process_request_thread(self,request,address):
+                try: super().process_request_thread(request,address)
+                finally: self.slots.release()
+        try: self.http=BoundedServer(('127.0.0.1',port),Handler)
+        except BaseException: self.lib.action_destroy(self.handle);raise
+        self.port=self.http.server_port
+        self.worker=threading.Thread(target=self.http.serve_forever,kwargs={'poll_interval':.05});self.worker.start()
+        if realtime:
+            self.clock=threading.Thread(target=self.run_clock);self.clock.start()
+    def snapshot(self,i):
+        out=(C.c_int*37)()
+        if not self.lib.action_snapshot(self.handle,out,37): raise RuntimeError('snapshot failed')
+        return {'version':1,'self':i,'accepted':self.accepted[i],'applied':self.applied[i],'state':list(out)}
+    def nearby(self,i):
+        # Server-owned interest area; /state remains unchanged for compatibility.
+        s=self.snapshot(i)['state']
+        entities={0:s[6:16],1:s[16:26],2:s[26:37]}
+        for k,v in entities.items():
+            x,y=v[:2];self.grid.update(k,(x,y,x,y))
+        x,y=entities[i][:2];r=800
+        bounds=(max(0,x-r),max(0,y-r),min(4999,x+r),min(3799,y+r))
+        return {'version':1,'tick':s[0],'self':i,'entities':[
+            {'id':k,'values':entities[k]} for k in self.grid.near(bounds)]}
+    def advance(self):
+        with self.lock:
+            if self.stop.is_set(): return
+            s=self.snapshot(0)['state']
+            if s[1] or s[2] or s[0]>=MAX_TICKS: return
+            values=[]
+            for i,p in enumerate(self.pending):
+                values.extend(p[1] if p else [0]*6)
+                if p: self.applied[i]=p[0]
+            if not self.lib.action_step(self.handle,(C.c_int*12)(*values)): raise RuntimeError('step failed')
+            self.pending=[None,None]
+    def run_clock(self):
+        # Monotonic, no client-driven simulation and no unbounded catch-up.
+        while not self.stop.wait(.05): self.advance()
+    def close(self):
+        with self.lock:
+            if self.stop.is_set(): return
+            self.stop.set()
+        self.http.shutdown();self.worker.join()
+        if self.clock:self.clock.join()
+        self.http.server_close()
+        with self.lock:self.lib.action_destroy(self.handle);self.handle=None
+
+if __name__=='__main__':
+    import argparse
+    p=argparse.ArgumentParser();p.add_argument('library');p.add_argument('--port',type=int,default=8788);a=p.parse_args()
+    z=Zone(a.library,port=a.port)
+    try:
+        print(json.dumps({'port':z.port,'tokens':z.tokens}),flush=True) # local operator only; keep private
+        z.stop.wait()
+    except KeyboardInterrupt: pass
+    finally:z.close()
