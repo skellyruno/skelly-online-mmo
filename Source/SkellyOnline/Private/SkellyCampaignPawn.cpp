@@ -1,4 +1,11 @@
 #include "SkellyCampaignPawn.h"
+#include "CampaignSmoke.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformMisc.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
 #include "Camera/CameraComponent.h"
 #include "Components/InputComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -37,15 +44,51 @@ ASkellyCampaignPawn::ASkellyCampaignPawn(){
     Camera=CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));Camera->SetupAttachment(Arm,USpringArmComponent::SocketName);Camera->FieldOfView=76;
     Light=CreateDefaultSubobject<UPointLightComponent>(TEXT("Lantern"));Light->SetupAttachment(Pivot);Light->SetRelativeLocation(FVector(0,0,220));Light->SetIntensity(3500);Light->SetAttenuationRadius(900);Light->SetLightColor(FLinearColor(.35,.85,.62));
 }
+namespace {
+FString CheckpointPath(int32 Slot){return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Awakening"),FString::Printf(TEXT("slot%d.sav"),Slot));}
+bool ReadCheckpoint(int32 Slot,CampaignSave& Out){
+    const FString Path=CheckpointPath(Slot);const int64 Size=IFileManager::Get().FileSize(*Path);
+    if(Size<16||Size>static_cast<int64>(CampaignSave::max_bytes))return false;
+    TArray<uint8> Bytes;if(!FFileHelper::LoadFileToArray(Bytes,*Path))return false;
+    return Out.load(Bytes.GetData(),static_cast<std::size_t>(Bytes.Num()));
+}
+}
+void ASkellyCampaignPawn::LoadCheckpoint(){
+    CampaignSave A,B;const bool ValidA=ReadCheckpoint(0,A),ValidB=ReadCheckpoint(1,B);
+    if(ValidA&&(!ValidB||A.count()>=B.count())){Session=std::move(A);SaveSlot=0;}
+    else if(ValidB){Session=std::move(B);SaveSlot=1;}
+    LastSavedCount=Session.count();
+}
+void ASkellyCampaignPawn::SaveCheckpoint(){
+    if(bSmokeMode||!GetWorld()||GetNetMode()!=NM_Standalone||Session.count()==LastSavedCount)return;
+    const int32 Next=SaveSlot==0?1:0;const FString Path=CheckpointPath(Next);
+    IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path),true);
+    const auto Encoded=Session.save();TArray<uint8> Bytes;Bytes.Append(Encoded.data(),static_cast<int32>(Encoded.size()));
+    // Keep the last verified slot untouched; a partial write only damages the inactive slot.
+    TArray<uint8> Readback;
+    if(FFileHelper::SaveArrayToFile(MakeArrayView(Bytes),*Path)&&FFileHelper::LoadFileToArray(Readback,*Path)&&Readback==Bytes){SaveSlot=Next;LastSavedCount=Session.count();}
+    else UE_LOG(LogTemp,Warning,TEXT("SKELLY_CHECKPOINT_WRITE_FAILED; previous slot retained"));
+}
+void ASkellyCampaignPawn::EndPlay(const EEndPlayReason::Type Reason){SaveCheckpoint();Super::EndPlay(Reason);}
 void ASkellyCampaignPawn::BeginPlay(){
-    Super::BeginPlay();Colour(Body,BaseMaterial,FLinearColor(.09,.12,.13));Colour(Head,BaseMaterial,FLinearColor(.68,.68,.58));Colour(Floor,BaseMaterial,FLinearColor(.10,.15,.13));Colour(Walls,BaseMaterial,FLinearColor(.23,.25,.24));Colour(Relics,BaseMaterial,FLinearColor(.1,1,.35));Colour(Guardian,BaseMaterial,FLinearColor(.75,.17,.13));Colour(Warning,BaseMaterial,FLinearColor(1,.35,.05));Colour(Keeper,BaseMaterial,FLinearColor(.65,.52,.24));
+    Super::BeginPlay();
+    bSmokeMode=FParse::Param(FCommandLine::Get(),TEXT("SkellySmoke"));
+    if(bSmokeMode&&GetNetMode()==NM_Standalone){
+        CampaignSave Test;const auto Result=run_campaign_smoke(Test);const auto Encoded=Test.save();CampaignSave Replay;
+        const bool Success=Result.success&&Replay.load(Encoded.data(),Encoded.size())&&Replay.campaign().finished()&&Replay.campaign().xp()==450&&Replay.campaign().relics()==3;
+        if(Success)UE_LOG(LogTemp,Display,TEXT("SKELLY_NATIVE_CAMPAIGN_SMOKE_PASS chapters=3 xp=450 relics=3"));
+        else UE_LOG(LogTemp,Error,TEXT("SKELLY_NATIVE_CAMPAIGN_SMOKE_FAIL"));
+        FPlatformMisc::RequestExitWithStatus(false,Success?0:1);return;
+    }
+    if(GetNetMode()==NM_Standalone)LoadCheckpoint();
+    Colour(Body,BaseMaterial,FLinearColor(.09,.12,.13));Colour(Head,BaseMaterial,FLinearColor(.68,.68,.58));Colour(Floor,BaseMaterial,FLinearColor(.10,.15,.13));Colour(Walls,BaseMaterial,FLinearColor(.23,.25,.24));Colour(Relics,BaseMaterial,FLinearColor(.1,1,.35));Colour(Guardian,BaseMaterial,FLinearColor(.75,.17,.13));Colour(Warning,BaseMaterial,FLinearColor(1,.35,.05));Colour(Keeper,BaseMaterial,FLinearColor(.65,.52,.24));
     for(auto* C:{Floor.Get(),Walls.Get(),Relics.Get(),Guardian.Get(),Warning.Get(),Keeper.Get()})C->SetWorldTransform(FTransform::Identity);
     Refresh(true);
 }
 void ASkellyCampaignPawn::Refresh(bool Snap){
-    const auto& W=Campaign.world();const auto& P=W.player(0);
-    if(ShownChapter!=int32(Campaign.chapter())){
-        ShownChapter=int32(Campaign.chapter());Floor->ClearInstances();Walls->ClearInstances();Keeper->ClearInstances();
+    const auto& W=Session.campaign().world();const auto& P=W.player(0);
+    if(ShownChapter!=int32(Session.campaign().chapter())){
+        ShownChapter=int32(Session.campaign().chapter());Floor->ClearInstances();Walls->ClearInstances();Keeper->ClearInstances();
         for(int Y=0;Y<9;++Y)for(int X=0;X<13;++X){Point Pt{X,Y};Floor->AddInstance(Shape(Pt,-22,FVector(1.94,1.94,.4)),true);if(!W.walkable(Pt))Walls->AddInstance(Shape(Pt,90,FVector(1.85,1.85,2.2)),true);}
         Keeper->AddInstance(Shape(keeper,95,FVector(.75,.75,1.9)),true);Snap=true;
     }
@@ -57,7 +100,7 @@ void ASkellyCampaignPawn::Refresh(bool Snap){
 }
 void ASkellyCampaignPawn::Tick(float Delta){
     Super::Tick(Delta);SetActorLocation(FMath::VInterpTo(GetActorLocation(),Destination,Delta,12));
-    if(!GetWorld()||GetNetMode()!=NM_Standalone||Campaign.finished())return;
+    if(bSmokeMode||!GetWorld()||GetNetMode()!=NM_Standalone||Session.campaign().finished()||Session.full())return;
     const double Now=GetWorld()->GetTimeSeconds();if(Now<NextAction)return;
     Action A=Action::wait;int Note=0;
     if(bPendingAction){A=PendingAction;Note=PendingNote;bPendingAction=false;}
@@ -67,10 +110,11 @@ void ASkellyCampaignPawn::Tick(float Delta){
         else if(PC->IsInputKeyDown(EKeys::A)||PC->IsInputKeyDown(EKeys::Left))A=Action::west;
         else if(PC->IsInputKeyDown(EKeys::D)||PC->IsInputKeyDown(EKeys::Right))A=Action::east;
     }
-    const auto& W=Campaign.world();const auto& P=W.player(0);
+    const auto& W=Session.campaign().world();const auto& P=W.player(0);
     if(A==Action::wait&&!(P.stage==2&&P.hp>0&&W.enemy_hp()>0))return;
     // Fixed cadence with autonomous enemy turns, independent of key repeat / frame rate.
-    NextAction=Now+.45;LastResult=int32(Campaign.act(A,Note));Refresh(A==Action::respawn);
+    NextAction=Now+.45;LastResult=int32(Session.act(A,Note));Refresh(A==Action::respawn);
+    if(A==Action::interact||A==Action::respawn||Session.count()-LastSavedCount>=12)SaveCheckpoint();
 }
 void ASkellyCampaignPawn::Act(Action A,int Note){if(!GetWorld()||GetNetMode()!=NM_Standalone)return;if(bPendingAction)return;PendingAction=A;PendingNote=Note;bPendingAction=true;}
 void ASkellyCampaignPawn::SetupPlayerInputComponent(UInputComponent* Input){Super::SetupPlayerInputComponent(Input);

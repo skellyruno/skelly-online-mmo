@@ -3,7 +3,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
-#include "CampaignRules.h"
+#include "CampaignSave.h"
 #include "SkellyCampaignPawn.generated.h"
 
 class UInstancedStaticMeshComponent;
@@ -20,9 +20,10 @@ class SKELLYONLINE_API ASkellyCampaignPawn : public APawn {
 public:
     ASkellyCampaignPawn();
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
-    const skelly::slice::Campaign& GetCampaign() const {return Campaign;}
+    const skelly::slice::Campaign& GetCampaign() const {return Session.campaign();}
     int32 GetLastResult()const{return LastResult;}
 private:
     UPROPERTY() TObjectPtr<USceneComponent> Pivot;
@@ -38,7 +39,12 @@ private:
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
     UPROPERTY() TObjectPtr<UPointLightComponent> Light;
     UPROPERTY() TObjectPtr<UMaterialInterface> BaseMaterial;
-    skelly::slice::Campaign Campaign;
+    skelly::slice::CampaignSave Session;
+    int32 SaveSlot=-1;
+    std::size_t LastSavedCount=0;
+    bool bSmokeMode=false;
+    void LoadCheckpoint();
+    void SaveCheckpoint();
     int32 ShownChapter=-1, LastResult=0;
     FVector Destination=FVector::ZeroVector;
     double NextAction=0;

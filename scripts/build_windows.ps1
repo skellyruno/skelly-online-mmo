@@ -20,6 +20,13 @@ Invoke-Checked $Build @('SkellyOnlineEditor','Win64','Development',"-Project=$Up
 Invoke-Checked $Editor @($Uproject,'-run=pythonscript',"-script=$(Join-Path $PSScriptRoot 'create_native_map.py')",'-unattended','-nullrhi','-nosplash','-log')
 if (!(Test-Path (Join-Path $Project 'Content\Maps\Awakening.umap'))) {throw 'Map generation did not produce the required asset'}
 Invoke-Checked $Uat @('BuildCookRun',"-project=$Uproject",'-platform=Win64','-clientconfig=Development','-build','-cook','-stage','-pak','-package','-archive',"-archivedirectory=$Output",'-map=/Game/Maps/Awakening','-unattended','-utf8output')
-$Exe=Get-ChildItem $Output -Recurse -Filter 'SkellyOnline.exe' | Select-Object -First 1
-if (!$Exe) {throw 'Packaging did not produce the expected executable'}
-Write-Host "Package generated: $($Exe.FullName). Runtime smoke and visual inspection still required."
+$Exe=Get-ChildItem $Output -Recurse -Filter 'SkellyOnline*.exe' | Where-Object {$_.DirectoryName -match '[\\/]Binaries[\\/]Win64$' -and $_.Name -notmatch 'CrashReport'} | Select-Object -First 1
+if (!$Exe) {throw 'Packaging did not produce the expected game binary'}
+# Test the actual packaged game binary (not the bootstrap launcher), with a bounded timeout.
+$SmokeDir=Join-Path $Project 'build\native-smoke'
+New-Item -ItemType Directory -Force -Path $SmokeDir | Out-Null
+$SmokeLog=Join-Path $SmokeDir ('campaign-'+[guid]::NewGuid().ToString()+'.log')
+$Smoke=Start-Process -FilePath $Exe.FullName -WorkingDirectory $Exe.DirectoryName -ArgumentList @('-nullrhi','-nosound','-unattended','-nosplash','-SkellySmoke',"-abslog=`"$SmokeLog`"") -PassThru
+if (!$Smoke.WaitForExit(120000)) {Stop-Process -Id $Smoke.Id -Force;throw 'Packaged native campaign smoke timed out'}
+if ($Smoke.ExitCode -ne 0 -or !(Test-Path $SmokeLog) -or !(Select-String -LiteralPath $SmokeLog -SimpleMatch 'SKELLY_NATIVE_CAMPAIGN_SMOKE_PASS chapters=3 xp=450 relics=3' -Quiet)) {throw "Packaged native campaign smoke failed: $SmokeLog"}
+Write-Host "Package generated and headless campaign smoke passed: $($Exe.FullName). Physical graphics and interactive input still require validation."

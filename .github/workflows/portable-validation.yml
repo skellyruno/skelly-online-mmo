@@ -41,6 +41,7 @@ jobs:
       - run: python3 web/build.py build-awakening.html
       - run: python3 server/build.py build/zone.wasm
       - run: node server/test_zone.cjs build/zone.wasm
+      - run: node server/test_cluster.cjs build/zone.wasm
       - run: python3 experiments/crossover_smoke.py
       - run: g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -DSKELLY_COMBAT_TEST experiments/combat_smoke.cpp -o /tmp/combat && /tmp/combat
       - run: g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -DSKELLY_RESONANCE_TEST experiments/resonance_smoke.cpp -o /tmp/resonance && /tmp/resonance
