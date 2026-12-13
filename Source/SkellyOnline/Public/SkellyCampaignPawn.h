@@ -4,6 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "CampaignSave.h"
+#include "ScoreMix.h"
 #include "SkellyCampaignPawn.generated.h"
 
 class UInstancedStaticMeshComponent;
@@ -12,6 +13,8 @@ class USpringArmComponent;
 class UCameraComponent;
 class UPointLightComponent;
 class UMaterialInterface;
+class FSkellyZoneClient;
+class UAudioComponent;
 
 // Native standalone presentation of the same R2 campaign. Network zone is separate.
 UCLASS()
@@ -25,10 +28,21 @@ public:
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
     const skelly::slice::Campaign& GetCampaign() const {return Session.campaign();}
     int32 GetLastResult()const{return LastResult;}
+    const FSkellyZoneClient* GetZone() const {return Zone.Get();}
+    bool IsOnlineMode() const {return bOnlineMode;}
 private:
     UPROPERTY() TObjectPtr<USceneComponent> Pivot;
+    UPROPERTY() TObjectPtr<USceneComponent> VisualRoot;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Head;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Companion;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Columns;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Portals;
+    bool bCustomRelics=false;
+    void LoadGeometry();
+    void Decorate();
+    void AnimateVisual(float Delta);
+    float Stride=0;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Floor;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Walls;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Relics;
@@ -43,6 +57,15 @@ private:
     int32 SaveSlot=-1;
     std::size_t LastSavedCount=0;
     bool bSmokeMode=false;
+    bool bOnlineMode=false;
+    TSharedPtr<FSkellyZoneClient> Zone;
+    double NextPoll=0;
+    int32 ShownOnlineTick=-1;
+    void RefreshOnline();
+    UPROPERTY() TArray<TObjectPtr<UAudioComponent>> ScoreLayers;
+    skelly::audio::ScoreMix Score;
+    void StartScore();
+    void UpdateScore(float Delta);
     void LoadCheckpoint();
     void SaveCheckpoint();
     int32 ShownChapter=-1, LastResult=0;

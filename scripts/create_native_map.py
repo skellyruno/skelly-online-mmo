@@ -17,3 +17,51 @@ if not any(isinstance(a,unreal.PlayerStart) for a in actors.get_all_level_actors
 if not levels.save_current_level():
     raise RuntimeError('Unable to save Awakening level')
 unreal.log('SKELLY_NATIVE_MAP_READY')
+
+# Generate original score assets inside the provisioned editor; no private audio.
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from generate_score import generate
+folder = generate(Path(unreal.Paths.project_saved_dir()) / 'GeneratedScore')
+for stem in ('Explore', 'Combat', 'Ritual'):
+    task = unreal.AssetImportTask()
+    task.set_editor_property('filename', str((folder / (stem + '.wav')).resolve()))
+    task.set_editor_property('destination_path', '/Game/Generated/Awakening/Audio')
+    task.set_editor_property('destination_name', stem)
+    task.set_editor_property('automated', True)
+    task.set_editor_property('replace_existing', True)
+    task.set_editor_property('save', True)
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+    asset = unreal.load_asset('/Game/Generated/Awakening/Audio/' + stem)
+    if asset is None:
+        raise RuntimeError('Unable to import score stem: ' + stem)
+    asset.set_editor_property('looping', True)
+    if not assets.save_loaded_asset(asset):
+        raise RuntimeError('Unable to save score stem: ' + stem)
+unreal.log('SKELLY_SCORE_ASSETS_READY')
+
+# Original static modular geometry; the player rig and final materials remain separate.
+from generate_geometry import generate as generate_geometry
+folder = generate_geometry(Path(unreal.Paths.project_saved_dir()) / 'GeneratedGeometry')
+for name in ('Column', 'Portal', 'Shrine', 'Hood', 'Mantle'):
+    task = unreal.AssetImportTask()
+    task.set_editor_property('filename', str((folder / (name + '.obj')).resolve()))
+    task.set_editor_property('destination_path', '/Game/Generated/Awakening/Geometry')
+    task.set_editor_property('destination_name', name)
+    task.set_editor_property('automated', True)
+    task.set_editor_property('replace_existing', True)
+    task.set_editor_property('save', True)
+    options = unreal.FbxImportUI()
+    options.set_editor_property('import_as_skeletal', False)
+    options.set_editor_property('import_materials', False)
+    options.set_editor_property('import_textures', False)
+    options.static_mesh_import_data.set_editor_property('combine_meshes', True)
+    task.set_editor_property('options', options)
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+    mesh = unreal.load_asset('/Game/Generated/Awakening/Geometry/' + name)
+    if not isinstance(mesh, unreal.StaticMesh):
+        raise RuntimeError('Unable to import generated static mesh: ' + name)
+    if not assets.save_loaded_asset(mesh):
+        raise RuntimeError('Unable to save generated static mesh: ' + name)
+unreal.log('SKELLY_GEOMETRY_ASSETS_READY')

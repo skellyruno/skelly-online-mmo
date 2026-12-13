@@ -1,0 +1,29 @@
+# Awakening R5 — native online connection, score and modular assets
+
+R5 is a continuation of R4. The local campaign rules, WASM zone rules and R4 database format are unchanged. The Unreal target is still the intended native game. No private canon, music, personal details or Underground source are included.
+
+## Native connection path (source; engine build pending)
+
+`FSkellyZoneClient` polls and submits authenticated HTTP actions to the existing local authoritative zone. `ZoneView` validates bounded snapshots, pins the player identity, rejects out-of-order state, and permits one in-flight request. An ambiguous network failure blocks actions until the server sequence has been recovered. No blind retry of POST. The pawn switches explicitly into online mode, renders both players, the shared map, markers, guardian and attack warning, and reads quest statistics from server state; offline checkpoint reading and writing are disabled in this mode. This is a native HTTP integration path, not Unreal actor replication or a public MMO service. Local party protocol remains loopback only. The engine-specific HTTP/JSON decoder, HUD, camera and input require actual UE compilation and visual/interactive testing.
+
+On a provisioned Windows machine, install Unreal Engine 5.5+ (within UE5) and Visual Studio C++ tools with the required Windows SDK. Run `powershell -ExecutionPolicy Bypass -File scripts/build_windows.ps1 -EngineRoot 'C:\Program Files\Epic Games\UE_5.5' -Output 'build\Win64-R5'`. The path is illustrative; choose the actual installed version and an empty output directory. The script checks engine and compiler, builds Editor, generates/imports the map, five meshes and three score stems, requires unique log markers and every asset file, packages, then runs a bounded headless campaign/asset-load smoke. A successful smoke is not native graphics/audio/input or online approval. Do not run public pull-request code on a trusted persistent build host.
+
+Start an existing R4-compatible loopback zone with Node 22, Python and Clang as documented in R3/R4. Launch two copies of the packaged executable with `-SkellyOnline -SkellyPort=8787`, each process inheriting its own `SKELLY_ZONE_TOKEN` environment variable from trusted local provisioning. Never pass the token in command-line arguments, logs or committed files. If using two PowerShell windows, set the variable privately in each. `-SkellyMute` disables the development score. This launch procedure has not been exercised in Unreal here. Offline launch omits `-SkellyOnline` and uses existing checkpoints. The server deliberately pins the full WASM hash: keep the original WASM bytes when reopening existing databases. Verified R4 and R5 rules sources match and a rebuild with the R4 output basename is byte-identical; differently named modules may differ in the WASM custom name section. No save migration or signature relaxation was introduced.
+
+## Original assets and sound
+
+- Five generated OBJ meshes: column, portal, shrine, hood and mantle. These are simple modular greybox models, not finished professional art or rigged animation. Tests verify valid indices, nondegenerate triangles, closed indexed components and positive orientation. The actual geometry was inspected in an external mesh rendering; no Unreal screenshot is available. Unreal import, scale, orientation, materials and layout remain unverified.
+- The pawn loads these generated models, adds decorative boundary architecture and a procedural movement bob/orientation. This is not full skeletal animation, motion matching or action combat.
+- Three original 8-second stereo PCM 48 kHz score stems: exploration, combat and ritual. The source synthesizes loop-periodic oscillators; tests verify sample format, nonzero energy, headroom, loop boundary and combined peak. `ScoreMix` slews gains independently of normal frame rate and prioritizes ritual over combat. The native source requests the generated audio assets and updates gain by server or local state. Actual synchronization, playback, listening quality, and performance in Unreal remain unverified. No unpublished audio used. The Ethereal Waltz remains a future group gameplay technique.
+- Generated assets go only into `/Game/Generated/Awakening`; approved authored assets are not replaced.
+
+## Local evidence
+
+- CMake Release and UBSan Debug: all four CTest suites pass (126 prior awakening, 91 prior checkpoint, 34 new zone-view, 12 new score-mix assertions).
+- 35 new checks use actual loopback server responses routed through the portable native C++ session via a test adapter; two identities, committed-but-lost response, stale action prevention, wrong identity rejection and restart. This is not the Unreal HTTP implementation test.
+- R4 server binary: 190 co-op assertions and 335 multi-party assertions pass. R4 rule source unchanged and binary reproduced exactly using same output basename. Offline WASM campaign: 134 assertions and 140 actions. Prior combat 22, Resonance 84 and crossover 5 cases pass.
+- Score and mesh test suites passed. Mesh counts: 1,944 triangles total across five meshes. Python scripts syntax-checked. R4 hosted portable validation passed; R5 hosted results pending.
+
+## Blockers and priorities
+
+No Unreal binaries or Windows compiler present here; download host resolution and Epic source authorization previously failed. The native build script has not run. Professional character models, rigged animation, cinematic environments, native online playthrough, responsive free movement/real-time combat, full dungeon expansions and cultivation trials, faction/restoration systems, character customization, approved Skelenese content, native SkellLang/SkellNative integration and optional Underground crossover remain incomplete. Do not claim these are complete or merge until a real Unreal build, visual QA and native client/server tests pass.

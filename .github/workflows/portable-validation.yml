@@ -42,6 +42,10 @@ jobs:
       - run: python3 server/build.py build/zone.wasm
       - run: node server/test_zone.cjs build/zone.wasm
       - run: node server/test_cluster.cjs build/zone.wasm
+      - run: cmake -S . -B build/view -DCMAKE_BUILD_TYPE=Release && cmake --build build/view --target zone_snapshot_driver --parallel 2
+      - run: node server/test_native_view.cjs build/zone.wasm build/view/zone_snapshot_driver
       - run: python3 experiments/crossover_smoke.py
+      - run: python3 tests/test_score.py
+      - run: python3 tests/test_geometry.py
       - run: g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -DSKELLY_COMBAT_TEST experiments/combat_smoke.cpp -o /tmp/combat && /tmp/combat
       - run: g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -DSKELLY_RESONANCE_TEST experiments/resonance_smoke.cpp -o /tmp/resonance && /tmp/resonance

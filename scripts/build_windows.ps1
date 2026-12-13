@@ -7,6 +7,13 @@ if (!$EngineRoot) {
     $EngineRoot=$Candidates[0].FullName
 }
 $EngineRoot=(Resolve-Path $EngineRoot).Path
+$EngineVersion=Get-Content (Join-Path $EngineRoot 'Engine\Build\Build.version') -Raw | ConvertFrom-Json
+if ($EngineVersion.MajorVersion -ne 5 -or $EngineVersion.MinorVersion -lt 5) {throw 'This development target requires Unreal Engine 5.5 or newer within UE5. Validate the exact installed version.'}
+Write-Host "Unreal version $($EngineVersion.MajorVersion).$($EngineVersion.MinorVersion).$($EngineVersion.PatchVersion)"
+$VsWhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+if (!(Test-Path $VsWhere)) {throw 'Visual Studio Installer / vswhere not found. Install the Visual Studio C++ toolchain and Windows SDK.'}
+$CompilerPath=& $VsWhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if (!$CompilerPath) {throw 'No Visual Studio installation with the x64 C++ compiler found.'}
 $Uproject=Join-Path $Project 'SkellyOnline.uproject'
 $Build=Join-Path $EngineRoot 'Engine\Build\BatchFiles\Build.bat'
 $Editor=Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
@@ -17,7 +24,12 @@ $Output=[System.IO.Path]::GetFullPath($Output)
 if ((Test-Path $Output) -and @(Get-ChildItem $Output -Force).Count -gt 0) {throw "Output directory already contains files; select a new directory: $Output"}
 function Invoke-Checked([string]$Executable,[string[]]$Arguments) { & $Executable @Arguments; if ($LASTEXITCODE -ne 0) {throw "Failed ($LASTEXITCODE): $Executable"} }
 Invoke-Checked $Build @('SkellyOnlineEditor','Win64','Development',"-Project=$Uproject",'-WaitMutex')
-Invoke-Checked $Editor @($Uproject,'-run=pythonscript',"-script=$(Join-Path $PSScriptRoot 'create_native_map.py')",'-unattended','-nullrhi','-nosplash','-log')
+$ImportDir=Join-Path $Project 'build\native-import'
+New-Item -ItemType Directory -Force -Path $ImportDir | Out-Null
+$ImportLog=Join-Path $ImportDir ('import-'+[guid]::NewGuid().ToString()+'.log')
+Invoke-Checked $Editor @($Uproject,'-run=pythonscript',"-script=$(Join-Path $PSScriptRoot 'create_native_map.py')",'-unattended','-nullrhi','-nosplash',"-abslog=$ImportLog")
+foreach($Marker in @('SKELLY_NATIVE_MAP_READY','SKELLY_SCORE_ASSETS_READY','SKELLY_GEOMETRY_ASSETS_READY')) {if (!(Test-Path $ImportLog) -or !(Select-String -LiteralPath $ImportLog -SimpleMatch $Marker -Quiet)) {throw "Asset generation did not finish: $Marker ($ImportLog)"}}
+foreach($Asset in @('Audio/Explore','Audio/Combat','Audio/Ritual','Geometry/Column','Geometry/Portal','Geometry/Shrine','Geometry/Hood','Geometry/Mantle')) {if (!(Test-Path (Join-Path $Project "Content/Generated/Awakening/$Asset.uasset"))) {throw "Required generated asset missing: $Asset"}}
 if (!(Test-Path (Join-Path $Project 'Content\Maps\Awakening.umap'))) {throw 'Map generation did not produce the required asset'}
 Invoke-Checked $Uat @('BuildCookRun',"-project=$Uproject",'-platform=Win64','-clientconfig=Development','-build','-cook','-stage','-pak','-package','-archive',"-archivedirectory=$Output",'-map=/Game/Maps/Awakening','-unattended','-utf8output')
 $Exe=Get-ChildItem $Output -Recurse -Filter 'SkellyOnline*.exe' | Where-Object {$_.DirectoryName -match '[\\/]Binaries[\\/]Win64$' -and $_.Name -notmatch 'CrashReport'} | Select-Object -First 1
