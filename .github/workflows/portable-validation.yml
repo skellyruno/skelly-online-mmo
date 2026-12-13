@@ -1,0 +1,46 @@
+name: Portable rules validation
+on:
+  pull_request:
+    paths:
+      - 'Source/**'
+      - 'tests/**'
+      - 'tools/**'
+      - 'experiments/**'
+      - 'server/**'
+      - 'web/**'
+      - 'CMakeLists.txt'
+      - '.github/workflows/portable-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: portable-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --config Release --parallel 2
+      - run: ctest --test-dir build -C Release --output-on-failure
+  network-and-wasm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install available compiler and linker
+        run: sudo apt-get update && sudo apt-get install -y clang lld
+      - name: Use Node 22 with built-in SQLite
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: python3 web/build.py build-awakening.html
+      - run: python3 server/build.py build/zone.wasm
+      - run: node server/test_zone.cjs build/zone.wasm
+      - run: python3 experiments/crossover_smoke.py
+      - run: g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -DSKELLY_COMBAT_TEST experiments/combat_smoke.cpp -o /tmp/combat && /tmp/combat
+      - run: g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -DSKELLY_RESONANCE_TEST experiments/resonance_smoke.cpp -o /tmp/resonance && /tmp/resonance

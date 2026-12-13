@@ -6,7 +6,7 @@ void ASkellyAwakeningMode::ResetSlice(int32 Players)
 int32 ASkellyAwakeningMode::SubmitLocalAction(int32 PlayerIndex, int64 Sequence, int32 Action, int32 Note)
 {
     using namespace skelly::slice;
-    if (!HasAuthority() || PlayerIndex < 0 || Sequence <= 0 || Action < 0 || Action > static_cast<int32>(skelly::slice::Action::respawn))
+    if (!HasAuthority() || PlayerIndex < 0 || Sequence <= 0 || Action < 0 || Action > static_cast<int32>(skelly::slice::Action::rest))
         return static_cast<int32>(Result::invalid);
     return static_cast<int32>(Rules.command(static_cast<unsigned>(PlayerIndex),static_cast<std::uint64_t>(Sequence),static_cast<skelly::slice::Action>(Action),Note));
 }
