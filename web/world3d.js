@@ -7,7 +7,7 @@ function createWorld3D(canvas, assets) {
   function shader(type,source){let s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
   const program=gl?gl.createProgram():null;if(gl){gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);}
   const pos=gl?gl.getAttribLocation(program,'pos'):0,col=gl?gl.getAttribLocation(program,'color'):0,vp=gl?gl.getUniformLocation(program,'vp'):null,eyeU=gl?gl.getUniformLocation(program,'eye'):null,fogU=gl?gl.getUniformLocation(program,'fog'):null;
-  const buffers=gl?[gl.createBuffer(),gl.createBuffer()]:[];let staticMesh=[],staticCount=0,chapter=-1,view='overview',state=null,display=null,focus=null,raf=0,last=0,lost=false;
+  const buffers=gl?[gl.createBuffer(),gl.createBuffer()]:[];let staticMesh=[],staticCount=0,chapter=-1,view='overview',state=null,display=null,focus=null,raf=0,last=0,lost=false,styleIndex=0,actionStart=-10,actionKind=0;
   const lightDirection=[-.3905667,.8299542,.537029];const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>{const n=Math.hypot(...a)||1;return a.map(v=>v/n)};
   const rgb=(r,g,b)=>[r/255,g/255,b/255],stone=rgb(78,85,83),trim=rgb(112,116,105),dark=rgb(25,31,32),green=rgb(104,245,157),gold=rgb(246,185,87),red=rgb(219,74,74),bone=rgb(205,201,181);
   function tri(out,a,b,c,colour,glow=false){const normal=unit(cross(sub(b,a),sub(c,a))),light=glow?1.0:.67+.33*Math.max(0,dot(normal,lightDirection));const t=colour.map(v=>Math.min(1,v*light));out.push(...a,...t,...b,...t,...c,...t);}
@@ -30,13 +30,13 @@ function createWorld3D(canvas, assets) {
     for(let i=0;i<17;i++){const x=-2+i*1.02;cone(out,x,-.2,-2.2,1.1,.04,1.7+(i*17%9)*.2,rgb(44,53,56),5);}
     if(gl){gl.bindBuffer(gl.ARRAY_BUFFER,buffers[0]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(out),gl.STATIC_DRAW);}else staticMesh=out;staticCount=out.length/6;
   }
-  function actor(out,x,z,kind,t,walking=false,heading=0){const player=kind==='player',foe=kind==='enemy',c=player?rgb(43,52,54):foe?rgb(112,53,49):rgb(78,70,57);let bob=walking?Math.sin(t*15)*.045:Math.sin(t*2.2)*.012;const size=foe?1.18:1;let sn=Math.sin(heading),cs=Math.cos(heading);function local(a,b,d){return [x+a*cs+d*sn,b*size+bob,z-a*sn+d*cs]};
+  function actor(out,x,z,kind,t,walking=false,heading=0){const player=kind==='player',foe=kind==='enemy',c=player?[rgb(43,52,54),rgb(104,48,57),rgb(42,91,65)][styleIndex]:foe?rgb(112,53,49):rgb(78,70,57);let bob=walking?Math.sin(t*15)*.045:Math.sin(t*2.2)*.012;const size=foe?1.18:1;const elapsed=t-actionStart,pose=player&&elapsed>=0&&elapsed<.48?Math.sin(Math.PI*elapsed/.48):0,casting=actionKind===6||actionKind===7;if(actionKind===8)bob-=pose*.15;let sn=Math.sin(heading),cs=Math.cos(heading);function local(a,b,d){return [x+a*cs+d*sn,b*size+bob,z-a*sn+d*cs]};
     ring(out,x,z,foe?.36:.29,foe?red:player?green:gold);
-    for(let side of [-1,1]){let step=walking?Math.sin(t*15+side*Math.PI/2)*.10:0;let p=local(side*.09,.17,step);box(out,...p,.13,.30*size,.17,c);let f=local(side*.09,.045,step+.025);box(out,...f,.15,.09,.23,dark);}
+    for(let side of [-1,1]){let step=walking?Math.sin(t*15+side*Math.PI/2)*.10:0;let p=local(side*.09,.36,step*.45);box(out,...p,.10,.23*size,.11,bone);p=local(side*.10,.16,step);box(out,...p,.08,.20*size,.10,bone);let f=local(side*.09,.045,step+.025);box(out,...f,.15,.09,.23,dark);}
     model(out,'Mantle',x,.60*size+bob,z,.0058*size,c,heading);model(out,'Hood',x,1.03*size+bob,z,.0068*size,c,heading);
     // Face accents and shoulder armour remain primitive, not a skeletal rig.
-    for(let side of [-1,1]){let p=local(side*.18,.70,0);box(out,...p,.11,.30*size,.12,trim);let e=local(side*.052,1.065,.145);box(out,...e,.055,.03,.025,foe?red:player?green:gold,true);}
-    if(player||foe){let p=local(.25,.47,.06);box(out,...p,.05,.72,.06,foe?red:bone);let g=local(.25,.21,.06);box(out,...g,.19,.05,.07,trim);}
+    for(let side of [-1,1]){let swing=walking?Math.sin(t*15-side*Math.PI/2)*.09:0;let p=local(side*.18,.76,swing+(casting?pose*.12:0));box(out,...p,.11,.20*size,.12,trim);let hand=local(side*.21,.58+(casting?pose*.20:0),swing+(casting?pose*.23:0));box(out,...hand,.08,.18*size,.09,bone);let e=local(side*.052,1.065,.145);box(out,...e,.055,.03,.025,foe?red:player?green:gold,true);}
+    if(player&&casting&&pose>.08)ring(out,x,z,.33+pose*.36,green);if(player||foe){let p=local(.25,.47+(casting?pose*.2:0),.06+(casting?pose*.23:0));box(out,...p,.05,.72,.06,foe?red:bone);let g=local(.25,.21,.06);box(out,...g,.19,.05,.07,trim);}
   }
   function matrix(e,target,aspect){const f=unit(sub(target,e)),r=unit(cross(f,[0,1,0])),u=cross(r,f),near=.1,far=80,scale=1/Math.tan(Math.PI/7);const V=[r[0],u[0],-f[0],0,r[1],u[1],-f[1],0,r[2],u[2],-f[2],0,-dot(r,e),-dot(u,e),dot(f,e),1],P=[scale/aspect,0,0,0,0,scale,0,0,0,0,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0];const m=[];for(let c=0;c<4;c++)for(let row=0;row<4;row++)m[c*4+row]=P[row]*V[c*4]+P[4+row]*V[c*4+1]+P[8+row]*V[c*4+2]+P[12+row]*V[c*4+3];return new Float32Array(m);}
   function drawBuffer(b,count){gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(col);gl.vertexAttribPointer(col,3,gl.FLOAT,false,24,12);gl.drawArrays(gl.TRIANGLES,0,count);}
@@ -58,5 +58,5 @@ function createWorld3D(canvas, assets) {
   function update(s){if(chapter!==s.chapter){chapter=s.chapter;rebuild(s);display={x:s.x,z:s.z,ex:s.ex,ez:s.ez,heading:Math.PI};focus=null;}else if(state&&(s.x!==state.x||s.z!==state.z)){display.heading=Math.atan2(s.x-state.x,s.z-state.z);if(Math.abs(s.x-state.x)+Math.abs(s.z-state.z)>2){display.x=s.x;display.z=s.z;}}state=s;if(!raf&&!lost&&!canvas.hidden){last=performance.now();raf=requestAnimationFrame(frame);}}
   function setView(v){view=v;focus=null;if(state&&!raf&&!lost){last=performance.now();raf=requestAnimationFrame(frame);}}
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;cancelAnimationFrame(raf);raf=0;canvas.dispatchEvent(new Event('world3dfailed'));});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state&&!raf&&!lost){last=performance.now();raf=requestAnimationFrame(frame);}});
-  return {update,setView};
+  return {update,setView,setStyle(i){styleIndex=Math.max(0,Math.min(2,i|0));},animate(a){if(a===6||a===7||a===8){actionKind=a;actionStart=performance.now()/1000;}}};
 }
