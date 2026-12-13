@@ -1,0 +1,6 @@
+{
+  "FileVersion": 3,
+  "Category": "Games",
+  "Description": "Skelly Online first-playable development project",
+  "Modules": [{"Name":"SkellyOnline","Type":"Runtime","LoadingPhase":"Default"}]
+}

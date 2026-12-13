@@ -1,0 +1,2 @@
+# Skelly Online development
+Follow the ecosystem rules at https://github.com/skellyruno/SkellWorld/blob/main/AGENTS.md (read before changes). Preserve Underground as a separate project. Keep private lore, music, art and credentials outside this public repository. Use the existing active draft PR; never merge unverified code. Run CMake/CTest and all prior experiments, then validate the actual Unreal build and game when available. No generated mockups as gameplay evidence.
