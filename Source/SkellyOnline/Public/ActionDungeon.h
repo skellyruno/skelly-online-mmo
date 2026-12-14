@@ -190,7 +190,7 @@ public:
         if(who<0){
             if(wilderness_){
                 const auto home=centre(map_.guardian);const int offsets[4]={0,2,0,-2};
-                const Vec patrol{home.x,home.y+offsets[(ticks_/140)%4]*cell};
+                const Vec patrol{home.x+offsets[(ticks_/140)%4]*cell,home.y};
                 if(clear(patrol))approach(boss_.pos,patrol,5);
             }return;
         }
