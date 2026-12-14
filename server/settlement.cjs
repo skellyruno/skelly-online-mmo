@@ -1,6 +1,6 @@
 'use strict';
 // Server-owned settlement snapshots. No offline save ingestion or client-controlled clocks.
-const {createSettlement}=require('../web/settlement.js');
+const {createSettlement}=require('../web/settlement.js'),academy=require('./academy.cjs');
 const {performance}=require('node:perf_hooks');
 const LIMIT=2147483000;
 function init(db,clock=()=>performance.now()){
@@ -11,7 +11,7 @@ function init(db,clock=()=>performance.now()){
  const last=new Map();
  function read(id){const row=load.get(id),town=createSettlement();if(!row||!town.restore(JSON.parse(row.checkpoint)))throw Error('Invalid server settlement checkpoint');return {town,sequence:row.sequence};}
  function standings(s){return {keepers:20*(Number(s.lit)+Number(s.projects.hall)),artisans:20*(Number(s.house)+Number(s.projects.spire)),wardens:20*Number(s.projects.watchtower)};}
- function view(id){const {town,sequence}=read(id),s=town.snapshot();s.message='Server progress synchronized.';const regional={keepers:0,artisans:0,wardens:0,restoredProperties:0};for(const p of db.prepare('SELECT player FROM settlement_v1').all()){const v=read(p.player).town.snapshot();for(const [k,n] of Object.entries(standings(v)))regional[k]+=n;regional.restoredProperties+=Number(v.lit)+Number(v.house)+Object.values(v.projects).filter(Boolean).length;}return {sequence,town:s,standing:standings(s),regional};}
+ function view(id){const {town,sequence}=read(id),s=town.snapshot();s.message='Server progress synchronized.';const regional={keepers:0,artisans:0,wardens:0,restoredProperties:0};for(const p of db.prepare('SELECT player FROM settlement_v1').all()){const v=read(p.player).town.snapshot();for(const [k,n] of Object.entries(standings(v)))regional[k]+=n;regional.restoredProperties+=Number(v.lit)+Number(v.house)+Object.values(v.projects).filter(Boolean).length;}return {sequence,town:academy.decorate(s),standing:standings(s),regional};}
  function command(id,c){
   if(!c||typeof c!=='object'||Array.isArray(c)||!Number.isSafeInteger(c.sequence)||c.sequence<1||c.sequence>LIMIT)return {status:400,error:'invalid sequence'};
   const keys=Object.keys(c).sort().join(',');

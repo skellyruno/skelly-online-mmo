@@ -1,7 +1,7 @@
 'use strict';
 // Authoritative turn-based prototype. Original art names and mechanics.
 // All commands are validated against server-owned decks, resonance and turn state.
-const crypto=require('node:crypto');
+const crypto=require('node:crypto'),academy=require('./academy.cjs');
 const PATHS={
  necromancy:{name:'Necromancy',arts:[['bone-harvest','Bone Harvest',2,'drain',30],['grave-curse','Grave Curse',1,'curse',40],['ossuary','Ossuary Host',4,'attack',72]]},
  celestial:{name:'Celestial',arts:[['dawn-ray','Dawn Ray',2,'attack',36],['sanctuary','Sanctuary',2,'heal',36],['judgment','Astral Judgment',4,'attack',76]]},
@@ -16,7 +16,7 @@ const ARTS=Object.fromEntries([...COMMON,...Object.values(PATHS).flatMap(p=>p.ar
 const STAGES=[{name:'The First Echo',enemy:'Hollow Initiate',hp:100,damage:14,xp:50},{name:'The Lantern Trial',enemy:'Veiled Sentinel',hp:155,damage:19,xp:80},{name:'The Ossuary Gate',enemy:'Keeper of the Threshold',hp:225,damage:24,xp:120}];
 const allowed=p=>[...COMMON.map(a=>a[0]),...PATHS[p.path].arts.filter((_,i)=>i<2||p.stage>=1).map(a=>a[0])];
 const fresh=(id,path)=>({id,path,stage:0,xp:0,deck:['pulse','mend','ward','focus',...PATHS[path].arts.slice(0,2).map(a=>a[0])],room:null,seq:0});
-function actor(p){return {id:p.id,path:p.path,hp:120,maxHp:120,resonance:2,ward:0,bless:0,deck:[...p.deck],hand:p.deck.slice(0,4),draw:p.deck.slice(4),choice:null,casts:0};}
+function actor(p){return {id:p.id,path:p.path,name:p.academy?.name||'Returned '+(p.id+1),robe:p.academy?.robe||'ash',hp:120,maxHp:120,resonance:2,ward:0,bless:0,deck:[...p.deck],hand:p.deck.slice(0,4),draw:p.deck.slice(4),choice:null,casts:0};}
 function encounter(p,mode){
  const stage=p.stage,e=STAGES[stage];return {id:crypto.randomUUID(),mode,stage,status:mode==='duo'?'waiting':'active',round:1,players:[actor(p)],enemy:{name:e.enemy,hp:e.hp,maxHp:e.hp,curse:0},events:[],rewarded:false};
 }
@@ -54,7 +54,7 @@ function resolve(r){
  }
  r.events=log;if(r.status==='active'){r.round++;for(const a of r.players)if(a.hp)a.resonance=Math.min(7,a.resonance+1);}
 }
-function init(db){
+function init(db,town=null){
  db.exec(`CREATE TABLE IF NOT EXISTS ritual_characters_v1(player INTEGER PRIMARY KEY REFERENCES players(id),data TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS ritual_rooms_v1(id TEXT PRIMARY KEY,data TEXT NOT NULL);`);
  const get=id=>{const r=db.prepare('SELECT data FROM ritual_characters_v1 WHERE player=?').get(id);return r?JSON.parse(r.data):null;};
@@ -63,33 +63,46 @@ function init(db){
  const save=r=>db.prepare('INSERT INTO ritual_rooms_v1 VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(r.id,JSON.stringify(r));
  function view(id){
   const p=get(id),r=p?.room?room(p.room):null,other=get(1-id),invite=other?.room?room(other.room):null;
-  const visible=r?{...r,players:r.players.map(a=>a.id===id?{...a,deck:undefined,draw:undefined,choice:undefined,ready:!!a.choice}:{id:a.id,path:a.path,hp:a.hp,maxHp:a.maxHp,resonance:a.resonance,ready:!!a.choice})}:null;
-  return {character:p,paths:Object.fromEntries(Object.entries(PATHS).map(([k,v])=>[k,v.name])),arts:ARTS,unlocked:p?allowed(p):[],stages:STAGES,encounter:visible,invite:!p?.room&&invite?.status==='waiting'&&invite.stage===p?.stage?{id:invite.id,stage:invite.stage}:null};
+  const visible=r?{...r,players:r.players.map(a=>a.id===id?{...a,deck:undefined,draw:undefined,choice:undefined,ready:!!a.choice}:{id:a.id,path:a.path,name:a.name,robe:a.robe,hp:a.hp,maxHp:a.maxHp,resonance:a.resonance,ready:!!a.choice})}:null;
+  return {character:p,academy:{sites:academy.SITES,robes:academy.ROBES,objective:academy.objective(p),master:p?academy.MASTERS[p.path]:null},paths:Object.fromEntries(Object.entries(PATHS).map(([k,v])=>[k,v.name])),arts:ARTS,unlocked:p?allowed(p):[],stages:STAGES,encounter:visible,invite:!p?.room&&invite?.status==='waiting'&&invite.stage===p?.stage?{id:invite.id,stage:invite.stage}:null};
  }
  function command(id,c){
   if(!c||typeof c!=='object'||!Number.isSafeInteger(c.sequence)||c.sequence<1||c.sequence>2147483647)return {status:400,error:'Invalid ritual sequence'};
-  const shape={create:'action,path,sequence',deck:'action,deck,sequence',start:'action,mode,sequence',join:'action,room,sequence',cast:'action,art,room,round,sequence,target',leave:'action,sequence'};
+  const shape={enroll:'action,name,path,robe,sequence',adopt:'action,name,robe,sequence',lesson:'action,sequence',graduate:'action,sequence',create:'action,path,sequence',deck:'action,deck,sequence',start:'action,mode,sequence',join:'action,room,sequence',cast:'action,art,room,round,sequence,target',leave:'action,sequence'};
   if(typeof c.action!=='string'||!Object.hasOwn(shape,c.action)||Object.keys(c).sort().join(',')!==shape[c.action])return {status:400,error:'Invalid ritual command'};
   db.exec('BEGIN IMMEDIATE');
   try{
    let p=get(id);
    const reject=(status,error)=>{db.exec('ROLLBACK');return {status,error};};
    if(c.sequence!==(p?.seq||0)+1)return reject(409,'Refresh ritual state');
-   if(c.action==='create'){
+   const at=site=>!!town&&town.view(id).town.target===site&&!town.view(id).town.interior;
+   if(c.action==='enroll'){
+    if(p||!at('academy')||typeof c.path!=='string'||!Object.hasOwn(PATHS,c.path)||!academy.appearance(c.name,c.robe))return reject(409,'Visit the academy and choose a valid name, path and robe');
+    p=fresh(id,c.path);p.academy={name:c.name,robe:c.robe,lesson:0,graduated:false};
+   }else if(c.action==='create'){
     if(p||typeof c.path!=='string'||!Object.hasOwn(PATHS,c.path))return reject(409,'Invalid or already chosen path');
     p=fresh(id,c.path);
    }else{
     if(!p)return reject(409,'Choose a cultivation path first');
     const r=p.room?room(p.room):null;
-    if(c.action==='deck'){
+    if(c.action==='adopt'){
+     if(r||p.academy||!at('academy')||!academy.appearance(c.name,c.robe))return reject(409,'Visit the academy outside combat');
+     p.academy={name:c.name,robe:c.robe,lesson:0,graduated:false};
+    }else if(c.action==='lesson'){
+     if(r||!p.academy||p.academy.lesson>=2||!at(p.academy.lesson===0?'path-master':'art-archive'))return reject(409,'Visit the next academy landmark');
+     p.academy.lesson++;
+    }else if(c.action==='graduate'){
+     if(r||!p.academy||p.academy.lesson!==2||p.academy.graduated||p.stage!==STAGES.length||!at('academy'))return reject(409,'Complete all lessons and trials, then return to the academy');
+     p.academy.graduated=true;
+    }else if(c.action==='deck'){
      if(r||!Array.isArray(c.deck)||c.deck.length!==6||new Set(c.deck).size!==6||!c.deck.every(a=>typeof a==='string'&&allowed(p).includes(a))||!c.deck.includes('pulse'))return reject(409,'Choose six distinct unlocked arts including Pulse, outside combat');
      p.deck=[...c.deck];
     }else if(c.action==='start'){
-     if(r||p.stage>=STAGES.length||!['solo','duo'].includes(c.mode))return reject(409,'Cannot enter this trial');
+     if(r||p.stage>=STAGES.length||!['solo','duo'].includes(c.mode)||(p.academy&&(p.academy.lesson!==2||!at(academy.GATES[p.stage]))))return reject(409,'Cannot enter this trial');
      const n=encounter(p,c.mode);p.room=n.id;save(n);
     }else if(c.action==='join'){
      const n=typeof c.room==='string'&&c.room.length===36?room(c.room):null;
-     if(r||!n||n.status!=='waiting'||n.players.length!==1||n.players[0].id===id||n.stage!==p.stage)return reject(409,'Trial invitation unavailable');
+     if(r||!n||n.status!=='waiting'||n.players.length!==1||n.players[0].id===id||n.stage!==p.stage||(p.academy&&(p.academy.lesson!==2||!at(academy.GATES[p.stage]))))return reject(409,'Trial invitation unavailable');
      n.players.push(actor(p));n.enemy.hp=n.enemy.maxHp=Math.floor(n.enemy.maxHp*1.7);n.status='active';p.room=n.id;save(n);
     }else if(c.action==='cast'){
      const a=r?.players.find(a=>a.id===id),art=typeof c.art==='string'&&Object.hasOwn(ARTS,c.art)?ARTS[c.art]:null;

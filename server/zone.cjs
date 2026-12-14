@@ -33,7 +33,7 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true,previewPat
   db=new DatabaseSync(canonical);db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=3000; PRAGMA foreign_keys=ON;');
   if(db.prepare('SELECT count(*) AS n FROM players').get().n!==2)throw Error('Provision two players before starting.');
   profile.init(db);economy.init(db);
-  const town=settlement.init(db), community=social.init(db,town), trials=expedition.service(db,actionTrial),wild=wilderness.service(db,actionTrial),rites=ritual.init(db);
+  const town=settlement.init(db), community=social.init(db,town), trials=expedition.service(db,actionTrial),wild=wilderness.service(db,actionTrial),rites=ritual.init(db,town);
   const bytes=fs.readFileSync(wasmPath), signature=VERSION+':'+hash(bytes);
   db.prepare('INSERT OR IGNORE INTO meta VALUES (?,?)').run('rules',signature);
   if(db.prepare('SELECT v FROM meta WHERE k=?').get('rules').v!==signature)throw Error('Rules changed: explicit save migration required.');
@@ -54,7 +54,7 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true,previewPat
     if(row.id!==ticks+1||row.id>MAX_TICKS)throw Error('Invalid journal order');apply(JSON.parse(row.actions));ticks=row.id;
   }
   const names=['x','y','hp','mana','xp','relics','stage','shards','sequence','downs','seal','ready'];
-  function snapshot(id){const players=[0,1].map(i=>Object.fromEntries(names.map((k,j)=>[k,e.zone_state(i,j)])));const items=['relic:lantern','relic:chapel','relic:vault'];return {self:id,tick:ticks,chapter:e.zone_info(7),complete:!!e.zone_info(8),inventory:items.slice(0,players[id].relics),profile:profile.read(db,id,players[id].xp,players[id].relics,!!e.zone_info(8)),map:Array.from({length:9},(_,y)=>Array.from({length:13},(_,x)=>e.zone_tile(x,y))),markers:Array.from({length:3},(_,i)=>[e.zone_marker(i,0),e.zone_marker(i,1)]),players,enemy:{x:e.zone_info(1),y:e.zone_info(2),hp:e.zone_info(3),target:e.zone_info(4),strikeX:e.zone_info(5),strikeY:e.zone_info(6)}};}
+  function snapshot(id){const players=[0,1].map(i=>Object.fromEntries(names.map((k,j)=>[k,e.zone_state(i,j)])));const items=['relic:lantern','relic:chapel','relic:vault'];return {self:id,tick:ticks,chapter:e.zone_info(7),complete:!!e.zone_info(8),inventory:items.slice(0,players[id].relics),profile:{...profile.read(db,id,players[id].xp,players[id].relics,!!e.zone_info(8)),ritual:rites.view(id).character},map:Array.from({length:9},(_,y)=>Array.from({length:13},(_,x)=>e.zone_tile(x,y))),markers:Array.from({length:3},(_,i)=>[e.zone_marker(i,0),e.zone_marker(i,1)]),players,enemy:{x:e.zone_info(1),y:e.zone_info(2),hp:e.zone_info(3),target:e.zone_info(4),strikeX:e.zone_info(5),strikeY:e.zone_info(6)}};}
   const send=(res,status,data)=>{if(!res.destroyed){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));}};
   const fail=(res,status,error)=>send(res,status,{error});
   function advance(){
