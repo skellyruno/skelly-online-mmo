@@ -1,0 +1,3 @@
+# Wizard404 terrain shader
+Source: https://github.com/MrManiacc/Wizard404/blob/de2c56c2396ae5c26ba04e225b0044f319520680/src/main/resources/shaders/terrainFragmentShader.shader
+Original upstream file and GPL-2.0 notice retained here. Owner of Skell Online states permission from upstream owners for use; independent commercial relicensing terms have not been documented in this repository. The WebGL 1 adaptation in web/world3d.js uses the original four-way blend equation with newly generated Skell material samples and normalized weights. No upstream game art or binaries included. Do not infer a license for unrelated assets from this file.

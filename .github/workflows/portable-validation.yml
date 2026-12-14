@@ -96,6 +96,7 @@ jobs:
       - run: node server/test_campaign_balance.cjs
       - run: node server/test_ritual_codex.cjs
       - run: node server/test_ritual_loadout.cjs
+      - run: node server/test_twin_challenge.cjs
       - run: node server/test_ritual_http.cjs build/zone.wasm
       - run: node server/test_settlement.cjs build/zone.wasm
       - run: node server/test_social.cjs build/zone.wasm
