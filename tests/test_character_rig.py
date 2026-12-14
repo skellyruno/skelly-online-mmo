@@ -21,8 +21,23 @@ with tempfile.TemporaryDirectory() as tmp:
  assert {a['name'] for a in d['animations']}=={'Idle','Walk','Run','Cast','Dodge','Hit'}
  for anim in d['animations']:
   for channel in anim['channels']:
-   sampler=anim['samplers'][channel['sampler']];times=read(sampler['input']);rots=read(sampler['output']);assert len(times)==len(rots)==5 and all(times[i]<times[i+1] for i in range(4));assert channel['target']['node'] in joints
-   assert all(abs(sum(x*x for x in q)-1)<1e-5 for q in rots);assert rots[0]==rots[-1];assert len(set(rots))>1
+   sampler=anim['samplers'][channel['sampler']];times=read(sampler['input']);rots=read(sampler['output']);expected=33 if anim['name'] in ('Walk','Run') else 5
+   assert len(times)==len(rots)==expected and all(times[i]<times[i+1] for i in range(expected-1));assert channel['target']['node'] in joints
+   if channel['target']['path']=='rotation':assert all(abs(sum(x*x for x in q)-1)<1e-5 for q in rots)
+   else:assert channel['target']['path']=='translation' and channel['target']['node']==1 and all(len(q)==3 for q in rots)
+   assert rots[0]==rots[-1];assert len(set(rots))>1
+ # Independently reconstruct ankle position and check stance height at every sampled key.
+ for anim in (a for a in d['animations'] if a['name'] in ('Walk','Run')):
+  channels={(ch['target']['node'],ch['target']['path']):read(anim['samplers'][ch['sampler']]['output']) for ch in anim['channels']}
+  for base,offset in ((8,0),(14,.5)):
+   for i in range(33):
+    phase=(i/32+offset)%1
+    hip,knee,ankle=[2*math.atan2(channels[(j,'rotation')][i][0],channels[(j,'rotation')][i][3]) for j in (base,base+1,base+2)]
+    y=channels[(1,'translation')][i][1]-.38*math.cos(hip)-.36*math.cos(hip+knee)
+    assert abs(hip+knee+ankle)<1e-5
+    if phase<.60:assert abs(y-.08)<1e-5
+    else:assert y>=.079
+ assert vertices//3>1200
  assert len(d['images'])==len(d['textures'])==9
  import zlib
  for i,im in enumerate(d['images']):

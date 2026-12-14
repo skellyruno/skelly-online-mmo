@@ -2,6 +2,7 @@
 Import/retargeting in Unreal is a separate validation gate. Not a production character.
 """
 import argparse, json, math, pathlib, struct
+from character_gait import gait
 from generate_geometry import Mesh, hood, mantle
 from material_textures import material_maps
 
@@ -34,11 +35,45 @@ def generate(path):
             for p in (a,b,c):parts[material].append((p,tuple(x/length for x in n),joint))
     def bone_piece(j,length,r1,r2,material=1):
         m=Mesh();m.rings([(-length*100,0,0,r2*100,r2*100),(0,0,0,r1*100,r1*100)],8);mesh(m,j,material)
-    mesh(mantle(),3,0,.61,(0,-.17,0));mesh(hood(),4,0,.48,(0,.03,0))
+    # Separate rib arcs, sternum, pelvis and segmented armor. Preserve the rig hierarchy.
+    for side in (-1,1):
+        ribs=Mesh()
+        for row in range(5):
+            y=-4-row*4.6;radius=15-row*.85
+            rings=[]
+            for k in range(13):
+                a=math.pi*k/12
+                x=side*radius*math.sin(a);depth=9*math.cos(a)
+                rings.append([ribs.vertex((x+1.0*math.cos(2*math.pi*j/8),depth,y+1.0*math.sin(2*math.pi*j/8))) for j in range(8)])
+            # Rings follow the rib arc in the horizontal plane. Offset orientation
+            # rotates with the tangent, avoiding coincident side faces at mid-arc.
+            for k,ring in enumerate(rings):
+                a=math.pi*k/12
+                for j,idx in enumerate(ring):
+                    t=2*math.pi*j/8
+                    ribs.vertices[idx-1]=(side*radius*math.sin(a)+side*math.sin(a)*math.cos(t),9*math.cos(a)+math.cos(a)*math.cos(t),y+math.sin(t))
+            for a,b in zip(rings,rings[1:]):
+                for j in range(8):q=(j+1)%8;ribs.quad(a[j],a[q],b[q],b[j])
+        mesh(ribs,3,1)
+    sternum=Mesh();sternum.rings([(-26,0,-8,2.2,1.6),(-6,0,-8,3.1,1.8),(2,0,-7,2.4,1.7)],10);mesh(sternum,3,1)
+    pelvis=Mesh()
+    for side in (-1,1):pelvis.rings([(-6,side*7,0,4,3),(0,side*10,0,7,5),(8,side*10,1,8,4),(13,side*7,1,4,3)],12)
+    mesh(pelvis,1,1)
+    # Short layered shoulder armor and a rear mantle, leaving the ribcage exposed.
+    cloak=Mesh();cloak.rings([(-30,0,10,15,2.8),(-13,0,11,13,2.6),(3,0,9,18,3.1),(9,0,7,16,3)],16)
+    mesh(cloak,3,0)
+    mesh(hood(),4,0,.42,(0,.06,-.04))
     skull=Mesh();skull.rings([(-10,0,-8,6,5),(-6,0,-7,9,6),(2,0,-6,10,8),(10,0,-5,8,7),(14,0,-5,4,4)],12);mesh(skull,4,1,.8,(0,0,.065))
     for j in (5,11):
-        bone_piece(j,.27,.075,.047,2);bone_piece(j+1,.24,.044,.03);bone_piece(j+2,.085,.036,.025)
-        bone_piece(j+3,.38,.067,.043);bone_piece(j+4,.36,.044,.027);m=Mesh();m.box(0,-6,-3,13,25,10);mesh(m,j+5,0)
+        bone_piece(j,.27,.059,.034,1)
+        shoulder=Mesh();shoulder.rings([(-9,0,0,7,6),(-3,0,0,9,7),(4,0,0,7.8,6),(7,0,0,4,4)],12);mesh(shoulder,j,2)
+        for side in (-1,1):
+            m=Mesh();m.rings([(-24,side*1.5,0,1.2,1.4),(-12,side*1.6,0,1.1,1.2),(0,side*1.4,0,1.8,1.8)],10);mesh(m,j+1,1)
+        bone_piece(j+2,.085,.036,.025)
+        bone_piece(j+3,.38,.057,.037)
+        for side in (-1,1):
+            m=Mesh();m.rings([(-36,side*1.4,0,1.3,1.4),(-17,side*1.6,0,1.4,1.5),(0,side*1.3,0,2,2)],10);mesh(m,j+4,1)
+        m=Mesh();m.box(0,-6,-3,13,25,10);mesh(m,j+5,0)
     primitives=[]
     for material,vs in enumerate(parts):
         count=len(vs);pos=[x for p,n,j in vs for x in p];norm=[x for p,n,j in vs for x in n];joints=[x for p,n,j in vs for x in (j,0,0,0)];weights=[x for _ in vs for x in (1.,0.,0.,0.)]
@@ -53,20 +88,22 @@ def generate(path):
     inv=add(ibm,'f','MAT4',len(BONES),5126)
     meshnode=len(nodes);nodes.append({'name':'Returned_Rigged_Greybox','mesh':0,'skin':0})
     animations=[]
-    def clip(name,duration,poses):
-        times=[0,duration*.25,duration*.5,duration*.75,duration];inp=add(times,'f','SCALAR',5,5126,limits=True);samplers=[];channels=[]
+    def clip(name,duration,poses,translations=None):
+        count=len(poses[0][2]);times=[duration*i/(count-1) for i in range(count)];inp=add(times,'f','SCALAR',count,5126,limits=True);samplers=[];channels=[]
         for j,axis,angles in poses:
             rotations=[]
             for a in angles:rotations.extend([axis[0]*math.sin(a/2),axis[1]*math.sin(a/2),axis[2]*math.sin(a/2),math.cos(a/2)])
-            out=add(rotations,'f','VEC4',5,5126);channels.append({'sampler':len(samplers),'target':{'node':j,'path':'rotation'}});samplers.append({'input':inp,'output':out,'interpolation':'LINEAR'})
+            out=add(rotations,'f','VEC4',count,5126);channels.append({'sampler':len(samplers),'target':{'node':j,'path':'rotation'}});samplers.append({'input':inp,'output':out,'interpolation':'LINEAR'})
+        if translations is not None:
+            out=add([v for p in translations for v in p],'f','VEC3',count,5126)
+            channels.append({'sampler':len(samplers),'target':{'node':1,'path':'translation'}})
+            samplers.append({'input':inp,'output':out,'interpolation':'LINEAR'})
         animations.append({'name':name,'samplers':samplers,'channels':channels})
     X=(1,0,0);Z=(0,0,1)
     clip('Idle',2,[(3,X,[0,.025,0,-.025,0]),(4,Z,[0,.02,0,-.02,0])])
-    for name,duration,amplitude in [('Walk',.92,.48),('Run',.62,.72)]:
-        poses=[]
-        for base,sign in [(5,1),(11,-1)]:
-            poses.extend([(base,X,[0,-amplitude*sign,0,amplitude*sign,0]),(base+3,X,[0,amplitude*sign,0,-amplitude*sign,0]),(base+4,X,[.08,.08 if sign>0 else .65,.20,.65 if sign>0 else .08,.08])])
-        clip(name,duration,poses)
+    for name,duration,stride,lift in [('Walk',.92,.36,.10),('Run',.62,.48,.18)]:
+        poses,translations=gait(stride,lift)
+        clip(name,duration,poses,translations)
     clip('Cast',.85,[(5,X,[0,-.7,-1.15,-.55,0]),(11,X,[0,-.7,-1.15,-.55,0]),(6,X,[0,-.55,-.8,-.4,0]),(12,X,[0,-.55,-.8,-.4,0])])
     clip('Dodge',.55,[(1,X,[0,.32,.46,.25,0]),(3,Z,[0,.17,.35,.14,0]),(8,X,[0,-.4,-.6,-.25,0]),(14,X,[0,.4,.6,.25,0])])
     clip('Hit',.42,[(2,X,[0,-.28,-.17,-.05,0]),(4,X,[0,-.18,-.1,0,0])])
@@ -82,7 +119,7 @@ def generate(path):
         mats[i]['pbrMetallicRoughness'].update({'baseColorFactor':[1,1,1,1],'baseColorTexture':{'index':3*i},'metallicRoughnessTexture':{'index':3*i+1},'metallicFactor':1 if kind=='metal' else 0,'roughnessFactor':1})
         mats[i]['occlusionTexture']={'index':3*i+1,'strength':.7};mats[i]['normalTexture']={'index':3*i+2,'scale':.45}
     while len(buf)%4:buf.append(0)
-    doc={'images':images,'textures':textures,'samplers':[{'wrapS':10497,'wrapT':10497,'magFilter':9729,'minFilter':9987}],'asset':{'version':'2.0','generator':'Skelly Online R22 textured rig candidate'},'scene':0,'scenes':[{'nodes':[0,meshnode]}],'nodes':nodes,'meshes':[{'primitives':primitives}],'materials':mats,'skins':[{'inverseBindMatrices':inv,'skeleton':0,'joints':list(range(len(BONES)))}],'animations':animations,'buffers':[{'byteLength':len(buf)}],'bufferViews':views,'accessors':access}
+    doc={'images':images,'textures':textures,'samplers':[{'wrapS':10497,'wrapT':10497,'magFilter':9729,'minFilter':9987}],'asset':{'version':'2.0','generator':'Skelly Online R31 anatomical rig candidate'},'scene':0,'scenes':[{'nodes':[0,meshnode]}],'nodes':nodes,'meshes':[{'primitives':primitives}],'materials':mats,'skins':[{'inverseBindMatrices':inv,'skeleton':0,'joints':list(range(len(BONES)))}],'animations':animations,'buffers':[{'byteLength':len(buf)}],'bufferViews':views,'accessors':access}
     js=json.dumps(doc,separators=(',',':')).encode();js+=b' '*((-len(js))%4)
     path.write_bytes(struct.pack('<4sII',b'glTF',2,12+8+len(js)+8+len(buf))+struct.pack('<I4s',len(js),b'JSON')+js+struct.pack('<I4s',len(buf),b'BIN\0')+buf)
     return path

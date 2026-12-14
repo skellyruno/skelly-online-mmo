@@ -14,13 +14,18 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from spatial_grid import SpatialGrid
 from entity_delta import EntityDelta
+from action_journal import Journal
 
 TOKEN = re.compile(r'[A-Za-z0-9_-]{43}', re.ASCII)
 MAX_TICKS = 72000
 MAX_SEQ = 2147483647
 
 class Zone:
-    def __init__(self, library, *, realtime=True, port=0, preview=None, wilderness=False):
+    def __init__(self, library, *, realtime=True, port=0, preview=None, wilderness=False, journal_path=None, identity_tokens=None):
+        if journal_path is not None and (not wilderness or identity_tokens is None):
+            raise ValueError('Persistent mode requires wilderness and private identity tokens')
+        if identity_tokens is not None and (not isinstance(identity_tokens,(list,tuple)) or len(identity_tokens)!=2 or any(not isinstance(t,str) or not TOKEN.fullmatch(t) for t in identity_tokens) or identity_tokens[0]==identity_tokens[1]):
+            raise ValueError('Invalid action identity slots')
         self.lib = C.CDLL(str(library))
         self.lib.action_create.restype = C.c_void_p
         self.lib.action_create.argtypes = []
@@ -42,7 +47,7 @@ class Zone:
             self.lib.expedition_guards.restype = C.c_int
         self.handle = self.lib.action_wilderness_create() if wilderness else self.lib.action_create()
         if not self.handle: raise MemoryError('action_create')
-        self.tokens = [secrets.token_urlsafe(32),secrets.token_urlsafe(32)]
+        self.tokens = list(identity_tokens) if identity_tokens is not None else [secrets.token_urlsafe(32),secrets.token_urlsafe(32)]
         self.lock = threading.Lock()
         self.stop = threading.Event()
         self.grid = SpatialGrid(self.width*200,self.height*200,400)
@@ -52,6 +57,25 @@ class Zone:
         self.applied = [0,0]
         self.clock = None
         self.realtime = realtime
+        self.halted = False
+        self.journal = None
+        try:
+            if journal_path is not None:
+                self.journal=Journal(journal_path,library,self.tokens)
+                for tick,seqs,values in self.journal.replay():
+                    before=self.snapshot(0)['state']
+                    if before[1] or before[2] or before[0]+1!=tick:
+                        raise ValueError('Journal continued after terminal state')
+                    if not self.lib.action_step(self.handle,(C.c_int*12)(*values)):
+                        raise RuntimeError('Journal replay failed')
+                    for i,seq in enumerate(seqs):
+                        if seq:self.accepted[i]=self.applied[i]=seq
+                    if self.snapshot(0)['state'][0]!=tick:
+                        raise RuntimeError('Journal replay diverged')
+        except BaseException:
+            if self.journal:self.journal.close()
+            self.lib.action_destroy(self.handle)
+            raise
         zone = self
         class Handler(BaseHTTPRequestHandler):
             protocol_version = 'HTTP/1.1'
@@ -81,7 +105,7 @@ class Zone:
                 delta = re.fullmatch(r'/entities(?:\?since=([a-f0-9]{32}-[1-9][0-9]{0,8}))?',self.path)
                 if self.path not in ('/state','/nearby','/layout') and delta is None: return self.respond(404,{'error':'route'})
                 with zone.lock:
-                    if zone.stop.is_set(): status,body=503,{'error':'stopped'}
+                    if zone.stop.is_set() or zone.halted: status,body=503,{'error':'stopped'}
                     elif delta is not None:
                         nearby=zone.nearby(i); status,body=200,zone.deltas[i].update(nearby['tick'],nearby['entities'],delta.group(1))
                     else: status,body=200,zone.nearby(i) if self.path=='/nearby' else zone.layout() if self.path=='/layout' else zone.snapshot(i)
@@ -112,7 +136,7 @@ class Zone:
                     if type(seq) is not int or not 1<=seq<=MAX_SEQ or not isinstance(v,list) or len(v)!=6 or any(type(x) is not int for x in v) or any(x not in (-1,0,1) for x in v[:2]) or any(x not in (0,1) for x in v[2:]): raise ValueError()
                 except (ValueError,TimeoutError,UnicodeError,RecursionError): self.close_connection=True;return self.respond(400,{'error':'invalid input'})
                 with zone.lock:
-                    if zone.stop.is_set(): status,body=503,{'error':'stopped'}
+                    if zone.stop.is_set() or zone.halted: status,body=503,{'error':'stopped'}
                     else:
                         state=zone.snapshot(i)
                         if state['state'][1] or state['state'][2] or state['state'][0]>=MAX_TICKS: status,body=409,{'error':'trial ended'}
@@ -134,7 +158,9 @@ class Zone:
                 try: super().process_request_thread(request,address)
                 finally: self.slots.release()
         try: self.http=BoundedServer(('127.0.0.1',port),Handler)
-        except BaseException: self.lib.action_destroy(self.handle);raise
+        except BaseException:
+            if self.journal:self.journal.close()
+            self.lib.action_destroy(self.handle);raise
         self.port=self.http.server_port
         self.worker=threading.Thread(target=self.http.serve_forever,kwargs={'poll_interval':.05});self.worker.start()
         if realtime:
@@ -144,6 +170,11 @@ class Zone:
         if not self.lib.action_snapshot(self.handle,out,37): raise RuntimeError('snapshot failed')
         result={'version':1,'self':i,'accepted':self.accepted[i],'applied':self.applied[i],'state':list(out)}
         if self.wilderness:
+            # Deterministic presentation clock, freezes while the server is offline.
+            minute=(360+out[0]//20)%1440
+            phase='day' if 420<=minute<1080 else 'dusk' if 1080<=minute<1200 else 'dawn' if 300<=minute<420 else 'night'
+            weather=('clear','mist','overcast','mist')[(out[0]//3600)%4]
+            result['world']={'minute':minute,'phase':phase,'weather':weather}
             guards=(C.c_int*30)()
             if not self.lib.expedition_guards(self.handle,guards,30): raise RuntimeError('guard snapshot failed')
             result['guards']=[list(guards[j:j+10]) for j in range(0,30,10)]
@@ -167,18 +198,26 @@ class Zone:
             {'id':k,'values':entities[k]} for k in self.grid.near(bounds)]}
     def advance(self):
         with self.lock:
-            if self.stop.is_set(): return
+            if self.stop.is_set() or self.halted: return
             s=self.snapshot(0)['state']
             if s[1] or s[2] or s[0]>=MAX_TICKS: return
             values=[]
-            for i,p in enumerate(self.pending):
+            seqs=[]
+            for p in self.pending:
                 values.extend(p[1] if p else [0]*6)
-                if p: self.applied[i]=p[0]
-            if not self.lib.action_step(self.handle,(C.c_int*12)(*values)): raise RuntimeError('step failed')
-            self.pending=[None,None]
+                seqs.append(p[0] if p else 0)
+            try:
+                if self.journal:self.journal.append(s[0]+1,seqs,values,self.applied)
+                if not self.lib.action_step(self.handle,(C.c_int*12)(*values)):raise RuntimeError('step failed')
+                for i,seq in enumerate(seqs):
+                    if seq:self.applied[i]=seq
+                self.pending=[None,None]
+            except BaseException:
+                self.halted=True
+                raise
     def run_clock(self):
         # Monotonic, no client-driven simulation and no unbounded catch-up.
-        while not self.stop.wait(.05): self.advance()
+        while not self.stop.wait(.05) and not self.halted: self.advance()
     def close(self):
         with self.lock:
             if self.stop.is_set(): return
@@ -186,12 +225,16 @@ class Zone:
         self.http.shutdown();self.worker.join()
         if self.clock:self.clock.join()
         self.http.server_close()
-        with self.lock:self.lib.action_destroy(self.handle);self.handle=None
+        with self.lock:
+            try:self.lib.action_destroy(self.handle);self.handle=None
+            finally:
+                if self.journal:self.journal.close()
 
 if __name__=='__main__':
     import argparse
-    p=argparse.ArgumentParser();p.add_argument('library');p.add_argument('--port',type=int,default=8788);p.add_argument('--preview',type=__import__('pathlib').Path);p.add_argument('--wilderness',action='store_true');a=p.parse_args()
-    z=Zone(a.library,port=a.port,preview=a.preview.read_bytes() if a.preview else None,wilderness=a.wilderness)
+    p=argparse.ArgumentParser();p.add_argument('library');p.add_argument('--port',type=int,default=8788);p.add_argument('--preview',type=__import__('pathlib').Path);p.add_argument('--wilderness',action='store_true');p.add_argument('--journal');p.add_argument('--identity-file',type=__import__('pathlib').Path);a=p.parse_args()
+    identities=json.loads(a.identity_file.read_text(encoding='utf-8'))['tokens'] if a.identity_file else None
+    z=Zone(a.library,port=a.port,preview=a.preview.read_bytes() if a.preview else None,wilderness=a.wilderness,journal_path=a.journal,identity_tokens=identities)
     try:
         print(json.dumps({'port':z.port,'tokens':z.tokens}),flush=True) # local operator only; keep private
         z.stop.wait()
