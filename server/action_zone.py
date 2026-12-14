@@ -20,7 +20,7 @@ MAX_TICKS = 72000
 MAX_SEQ = 2147483647
 
 class Zone:
-    def __init__(self, library, *, realtime=True, port=0, preview=None):
+    def __init__(self, library, *, realtime=True, port=0, preview=None, wilderness=False):
         self.lib = C.CDLL(str(library))
         self.lib.action_create.restype = C.c_void_p
         self.lib.action_create.argtypes = []
@@ -33,12 +33,19 @@ class Zone:
         self.preview = preview
         self.lib.action_layout.argtypes = [C.c_void_p,C.POINTER(C.c_int),C.c_int]
         self.lib.action_layout.restype = C.c_int
-        self.handle = self.lib.action_create()
+        self.wilderness = wilderness
+        self.width,self.height = (43,33) if wilderness else (25,19)
+        if wilderness:
+            self.lib.action_wilderness_create.argtypes = []
+            self.lib.action_wilderness_create.restype = C.c_void_p
+            self.lib.expedition_guards.argtypes = [C.c_void_p,C.POINTER(C.c_int),C.c_int]
+            self.lib.expedition_guards.restype = C.c_int
+        self.handle = self.lib.action_wilderness_create() if wilderness else self.lib.action_create()
         if not self.handle: raise MemoryError('action_create')
         self.tokens = [secrets.token_urlsafe(32),secrets.token_urlsafe(32)]
         self.lock = threading.Lock()
         self.stop = threading.Event()
-        self.grid = SpatialGrid(5000,3800,400)
+        self.grid = SpatialGrid(self.width*200,self.height*200,400)
         self.deltas = [EntityDelta(), EntityDelta()]
         self.pending = [None,None]
         self.accepted = [0,0]
@@ -135,19 +142,27 @@ class Zone:
     def snapshot(self,i):
         out=(C.c_int*37)()
         if not self.lib.action_snapshot(self.handle,out,37): raise RuntimeError('snapshot failed')
-        return {'version':1,'self':i,'accepted':self.accepted[i],'applied':self.applied[i],'state':list(out)}
+        result={'version':1,'self':i,'accepted':self.accepted[i],'applied':self.applied[i],'state':list(out)}
+        if self.wilderness:
+            guards=(C.c_int*30)()
+            if not self.lib.expedition_guards(self.handle,guards,30): raise RuntimeError('guard snapshot failed')
+            result['guards']=[list(guards[j:j+10]) for j in range(0,30,10)]
+        return result
     def layout(self):
-        out=(C.c_int*(12+25*19))()
+        out=(C.c_int*(12+self.width*self.height))()
         if not self.lib.action_layout(self.handle,out,len(out)): raise RuntimeError('layout failed')
         return {'width':out[0],'height':out[1],'spawn':list(out[2:4]),'bossHome':list(out[4:6]),'markers':[list(out[6:8]),list(out[8:10]),list(out[10:12])],'tiles':list(out[12:])}
     def nearby(self,i):
         # Server-owned interest area; /state remains unchanged for compatibility.
-        s=self.snapshot(i)['state']
+        snapshot=self.snapshot(i);s=snapshot['state']
         entities={0:s[6:16],1:s[16:26],2:s[26:37]}
+        entities.update({3+j:g for j,g in enumerate(snapshot.get('guards',[])) if g[2]>0})
+        for j in range(3,6):
+            if j not in entities:self.grid.remove(j)
         for k,v in entities.items():
             x,y=v[:2];self.grid.update(k,(x,y,x,y))
         x,y=entities[i][:2];r=800
-        bounds=(max(0,x-r),max(0,y-r),min(4999,x+r),min(3799,y+r))
+        bounds=(max(0,x-r),max(0,y-r),min(self.width*200-1,x+r),min(self.height*200-1,y+r))
         return {'version':1,'tick':s[0],'self':i,'entities':[
             {'id':k,'values':entities[k]} for k in self.grid.near(bounds)]}
     def advance(self):
@@ -175,8 +190,8 @@ class Zone:
 
 if __name__=='__main__':
     import argparse
-    p=argparse.ArgumentParser();p.add_argument('library');p.add_argument('--port',type=int,default=8788);p.add_argument('--preview',type=__import__('pathlib').Path);a=p.parse_args()
-    z=Zone(a.library,port=a.port,preview=a.preview.read_bytes() if a.preview else None)
+    p=argparse.ArgumentParser();p.add_argument('library');p.add_argument('--port',type=int,default=8788);p.add_argument('--preview',type=__import__('pathlib').Path);p.add_argument('--wilderness',action='store_true');a=p.parse_args()
+    z=Zone(a.library,port=a.port,preview=a.preview.read_bytes() if a.preview else None,wilderness=a.wilderness)
     try:
         print(json.dumps({'port':z.port,'tokens':z.tokens}),flush=True) # local operator only; keep private
         z.stop.wait()

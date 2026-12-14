@@ -87,3 +87,8 @@ SK_API int action_layout(void* p,int* out,int count){
     for(int y=0;y<m.height;++y)for(int x=0;x<m.width;++x)out[12+y*m.width+x]=m.open(x,y);
     return 1;
 }
+
+#if !defined(__wasm__)
+// Opt-in native cooperative wilderness. Original action_create and WASM ABI unchanged.
+SK_API void* action_wilderness_create(){return new(std::nothrow) Dungeon(wildernessLayout(),2,true,false,true);}
+#endif

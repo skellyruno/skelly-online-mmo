@@ -14,4 +14,13 @@ int main(){const auto smoke=runSmoke();check(smoke.success,"packaged action smok
     Driver guard;guard.collect();guard.travel(centre({18,9}));for(int k=0;k<300&&guard.d.boss().telegraph!=1;++k)guard.step();check(guard.d.boss().telegraph==1,"warning resolves on fixed tick");int health=guard.d.hero(0).hp;guard.step({0,0,false,true});check(guard.d.hero(0).hp==health,"timed dodge avoids strike");
     Layout big;big.width=64;big.height=64;big.spawn={0,0};big.guardian={63,63};big.objectives={{{1,0},{2,0},{3,0}}};big.floor.fill(true);check(big.valid(),"full 4096 tile draft");Dungeon bigRun(big);check(bigRun.walkable(bigRun.hero(0).pos),"large map spawn");
     check(!bigRun.walkable({2147483647,0})&&!bigRun.walkable({-2147483647,0}),"reject extreme coordinates");
+    const auto forest=wildernessLayout();check(forest.valid(),"connected forest layout");
+    check(forest.width==43&&forest.height==33,"larger wilderness");
+    Dungeon wild(forest,2,true,false,true);check(wild.players()==2&&wild.guards()[0].hp>0,"cooperative guards");
+    const auto guardStart=wild.guards()[0].pos;const auto bossStart=wild.boss().pos;
+    for(int i=0;i<220;++i)wild.step({});
+    check(!equal(guardStart,wild.guards()[0].pos),"guard patrols without player");
+    check(!equal(bossStart,wild.boss().pos),"boss patrols without player");
+    check(wild.walkable(wild.boss().pos)&&wild.walkable(wild.guards()[0].pos),"patrol collision");
+    check(wild.reward(0)==0&&wild.reward(1)==0,"no early wilderness rewards");
     std::cout<<n<<" checks passed\n";}

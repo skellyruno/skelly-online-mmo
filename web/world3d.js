@@ -78,6 +78,24 @@ function createWorld3D(canvas, assets, art={},forceSoftware=false) {
   function terrain(out,x,z,ch,open){const base=ch===0?(open?rgb(79,87,68):rgb(47,63,49)):ch===1?rgb(83,92,96):rgb(101,85,68);if(ch===0){let v=[];for(let j=0;j<3;j++)for(let i=0;i<3;i++){let xx=x-.5+i*.5,zz=z-.5+j*.5;v.push([xx,-.04+(hash(xx,zz,3)-.5)*.045,zz]);}for(let j=0;j<2;j++)for(let i=0;i<2;i++){let k=j*3+i,c=base.map(a=>a*(.87+.22*hash(x*2+i,z*2+j,5)));tri(out,v[k],v[k+3],v[k+1],c);tri(out,v[k+1],v[k+3],v[k+4],c.map(a=>a*.96));}if(open&&hash(x,z,19)<.50){for(let j=0;j<2;j++){let xx=x+(hash(x,z,j+8)-.5)*.7,zz=z+(hash(x,z,j+14)-.5)*.7;rock(out,xx,-.015,zz,.06+.06*hash(xx,zz),.045,.07,open?stone:rgb(54,77,53),j);}}}else{let c=base.map(a=>a*(.76+.28*hash(x,z,2)));for(let j=0;j<2;j++)for(let i=0;i<2;i++){let xx=x+(i-.5)*.5,zz=z+(j-.5)*.5;box(out,xx,-.035,zz,.487,.07,.487,c.map(a=>a*(.88+.2*hash(xx,zz,13))));}}}
   // The expedition uses the same renderer with a separately authored, larger layout.
   // Networked causeway: authored presentation aligned with the server collision grid.
+  function wildernessScene(out,s){
+    const earth=rgb(50,62,48),moss=rgb(45,75,53),stone=rgb(91,104,92);
+    sceneLamps=[s.spawn,...s.markers,s.bossHome].map(([x,z])=>[x,1.25,z,green]);
+    for(let z=0;z<s.height;z++)for(let x=0;x<s.width;x++){
+      const open=s.tiles[z*s.width+x],road=Math.abs(z-16)<=1||[10,22,34].some(v=>Math.abs(x-v)<=1);
+      terrain(out,x,z,0,!!open);
+      if(!open){if(hash(x,z,9)>.26)tree(out,x,z,x+z);else rock(out,x,0,z,.42,.7,.42,stone,x+z);}
+      else if(road){const c=earth.map(v=>v*(.8+.35*hash(x,z,8)));box(out,x,-.025,z,.99,.05,.99,c);}
+      else if(hash(x,z,12)>.68){for(let i=0;i<3;i++){let xx=x+(hash(x,z,i)-.5)*.7,zz=z+(hash(z,x,i+4)-.5)*.7;tri(out,[xx-.06,0,zz],[xx+.05,0,zz],[xx,.12+hash(x,z,i+3)*.16,zz+.05],moss);}}
+    }
+    for(const [i,[x,z]] of [s.spawn,...s.markers,s.bossHome].entries()){
+      for(let r of [.42,.69])ring(out,x,z,r,i===4?gold:green);
+      if(i>0&&i<4)model(out,'Shrine',x,0,z,.0045,stone);
+      for(const side of [-1,1])lantern(out,x+side*.65,z-.55);
+    }
+    for(let x=2;x<s.width;x+=5){cathedral(out,x,-3.2,3.8,4.8+hash(x,4)*2);bloodTree(out,x,-1.2,x);}
+    for(let z=2;z<s.height;z+=3){tree(out,-1.5,z,z);tree(out,s.width+.5,z,z+11);}
+  }
   function causewayScene(out,s){
     const shale=rgb(69,86,83),moss=rgb(44,72,58),edge=rgb(95,101,91);
     sceneLamps=[s.spawn,...s.markers,s.bossHome].map(([x,z])=>[x,1.25,z,green]);
@@ -243,7 +261,7 @@ function createWorld3D(canvas, assets, art={},forceSoftware=false) {
     for(let j=0;j<5;j++)crystal(out,14+(hash(j,0)-.5)*.5,0,13+(hash(j,2)-.5)*.5,.07,.25+hash(j,3)*.3,green);
   }
   function rebuild(s){r14Lighting=!!s.resonant;rasterBackground=null;staticProjection=null;sceneLamps=[];staticChunks=[];const out=[];const ch=s.chapter;const floor=[rgb(77,94,81),rgb(89,98,103),rgb(106,90,71)][ch];const wall=[rgb(61,71,61),rgb(76,83,89),rgb(93,79,64)][ch];
-    if(s.town){if(s.interior)workshopScene(out,s);else settlementScene(out,s);}else if(s.coopTrial){causewayScene(out,s);}else if(s.expedition){expeditionScene(out,s);}else{
+    if(s.town){if(s.interior)workshopScene(out,s);else settlementScene(out,s);}else if(s.coopTrial){if(s.wilderness)wildernessScene(out,s);else causewayScene(out,s);}else if(s.expedition){expeditionScene(out,s);}else{
     // Forest floor has shared-edge irregular triangles instead of visible grid squares.
     for(let z=-3;z<=11;z++)for(let x=-3;x<=15;x++){if(x>=0&&x<=12&&z>=0&&z<=8)continue;terrain(out,x,z,ch,false);if(ch===0&&z<=0&&hash(x,z,15)>.78)tree(out,x,z,7);}
     for(let z=0;z<9;z++)for(let x=0;x<13;x++){const n=(x*47+z*73+ch*13)%19,open=s.tiles[z*13+x];terrain(out,x,z,ch,open);if(!open){const edge=x===0||x===12||z===0||z===8;if(ch===0){tree(out,x+(hash(x,z,10)-.5)*.28,z+(hash(x,z,11)-.5)*.28,n);if(n%3===0)rock(out,x+.24,0,z+.25,.25,.29,.21,stone,n);}else{const h=edge?1.65:.82;for(let row=0;row<3;row++){let yy=(row+.5)*h/3;for(let b=0;b<2;b++)box(out,x+(b-.5)*.47,yy,z,.455,h/3-.025,.92,wall.map(v=>v*(.8+.27*hash(x+b,z,row))));}box(out,x,h+.04,z,.98,.08,.97,trim);if(n%3===0)model(out,'Column',x,h,z,.0058,stone);}}}

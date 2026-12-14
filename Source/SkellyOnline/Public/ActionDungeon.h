@@ -44,6 +44,16 @@ inline Layout expeditionLayout(){
         m.floor[std::size_t(y*maxSide+x)]=!partition&&!pillar&&!ruin&&!chapel&&!archive;
     }return m;
 }
+// Optional connected wilderness: open roads, forest groves, three guarded shrines.
+inline Layout wildernessLayout(){
+    Layout m;m.width=43;m.height=33;m.spawn={3,16};m.guardian={37,16};
+    m.objectives={{{10,6},{22,26},{34,6}}};m.guardianHP=540;
+    for(int y=1;y<m.height-1;++y)for(int x=1;x<m.width-1;++x){
+        const bool grove=(x%8>=3&&x%8<=5&&y%8>=2&&y%8<=4);
+        const bool road=(y>=15&&y<=17)||(x>=9&&x<=11)||(x>=21&&x<=23)||(x>=33&&x<=35);
+        m.floor[std::size_t(y*maxSide+x)]=!grove||road;
+    }return m;
+}
 inline Vec centre(Vec p){return {p.x*cell,p.y*cell};}
 inline int index(int x){return (x+cell/2)/cell;}
 struct Input {int x=0,y=0;bool strike=false,dodge=false,interact=false,waltz=false;unsigned note=0;};
@@ -52,7 +62,7 @@ struct Boss {Vec pos{},warning{};int hp=0,maxHP=0,phase=1,warningPhase=1;unsigne
 enum class GuardState : unsigned { idle, chase, windup, recovery, returning, dead };
 struct Guard {Vec pos{},home{},warning{};int hp=0,maxHP=0,damage=0,range=0,target=-1;unsigned timer=0;GuardState state=GuardState::idle;};
 class Dungeon {
-    Layout map_; std::array<Hero,2> heroes_{};Boss boss_{};unsigned count_=1;std::uint64_t ticks_=0;unsigned waltzCooldown_=0,waltzes_=0;bool victory_=false,expedition_=false,resonant_=false; std::array<Guard,3> guards_{};
+    Layout map_; std::array<Hero,2> heroes_{};Boss boss_{};unsigned count_=1;std::uint64_t ticks_=0;unsigned waltzCooldown_=0,waltzes_=0;bool victory_=false,expedition_=false,resonant_=false,wilderness_=false; std::array<Guard,3> guards_{};
     bool clear(Vec p)const{
         if(p.x < -cell/2+radius || p.y < -cell/2+radius || p.x >= map_.width*cell-cell/2-radius || p.y >= map_.height*cell-cell/2-radius)return false;
         return map_.open(index(p.x-radius),index(p.y-radius))&&map_.open(index(p.x+radius),index(p.y-radius))&&map_.open(index(p.x-radius),index(p.y+radius))&&map_.open(index(p.x+radius),index(p.y+radius));
@@ -92,7 +102,13 @@ class Dungeon {
             if(g.state==GuardState::returning){approach(g.pos,g.home,12);if(equal(g.pos,g.home))g.state=GuardState::idle;continue;}
             std::int64_t best=(g.state==GuardState::chase?1450*1450:850*850);int who=-1;
             for(unsigned i=0;i<count_;++i){const auto& h=heroes_[i];auto d=dist2(h.pos,g.pos);if(h.hp&&d<best&&dist2(h.pos,g.home)<=1200*1200){best=d;who=int(i);}}
-            if(who<0){g.target=-1;if(!equal(g.pos,g.home)){g.state=GuardState::returning;}else g.state=GuardState::idle;continue;}
+            if(who<0){g.target=-1;
+                if(wilderness_){
+                    const unsigned phase=unsigned((ticks_/100+std::size_t(&g-&guards_[0]))%4);
+                    constexpr std::array<Vec,4> offsets{{{0,0},{0,1},{0,2},{0,1}}};
+                    const auto o=offsets[phase];const Vec goal{g.home.x+o.x*cell,g.home.y+o.y*cell};
+                    g.state=GuardState::idle;if(clear(goal))approach(g.pos,goal,5);
+                }else if(!equal(g.pos,g.home)){g.state=GuardState::returning;}else g.state=GuardState::idle;continue;}
             const auto target=heroes_[std::size_t(who)].pos;g.target=who;
             if(best<=std::int64_t(g.range)*g.range&&sight(g.pos,target)){g.state=GuardState::windup;g.warning=target;g.timer=14;continue;}
             g.state=GuardState::chase;approach(g.pos,target,8);
@@ -133,7 +149,7 @@ class Dungeon {
     void hit(Hero& h,int d){h.contributed=true;boss_.hp=std::max(0,boss_.hp-d);if(!boss_.hp){victory_=true;boss_.telegraph=0;boss_.target=-1;}else boss_.phase=boss_.hp*3<=boss_.maxHP?3:boss_.hp*3<=boss_.maxHP*2?2:1;}
 public:
     explicit Dungeon(unsigned players=1):Dungeon(defaultLayout(),players){}
-    Dungeon(const Layout& m,unsigned players=1,bool expedition=false,bool resonant=false):map_(m.valid()?m:defaultLayout()),count_(std::clamp(players,1u,2u)),expedition_(expedition),resonant_(expedition&&resonant){for(auto& h:heroes_)h.pos=centre(map_.spawn);boss_.pos=centre(map_.guardian);boss_.hp=boss_.maxHP=map_.guardianHP;
+    Dungeon(const Layout& m,unsigned players=1,bool expedition=false,bool resonant=false,bool wilderness=false):map_(m.valid()?m:defaultLayout()),count_(std::clamp(players,1u,2u)),expedition_(expedition),resonant_(expedition&&resonant),wilderness_(expedition&&wilderness){for(auto& h:heroes_)h.pos=centre(map_.spawn);boss_.pos=centre(map_.guardian);boss_.hp=boss_.maxHP=map_.guardianHP;
         if(expedition_)for(unsigned j=0;j<guards_.size();++j){auto& g=guards_[j];g.home=g.pos=centre(map_.objectives[j]);g.hp=g.maxHP=72+int(j)*24;g.damage=10+int(j)*3;g.range=160+int(j)*45;}
     }
     unsigned players()const{return count_;}bool expedition()const{return expedition_;}bool resonant()const{return resonant_;}const std::array<Guard,3>& guards()const{return guards_;}
@@ -171,7 +187,13 @@ public:
         if(boss_.telegraph){if(--boss_.telegraph==0){const int r=warningRadius();for(unsigned i=0;i<count_;++i){auto& h=heroes_[i];if(ready(h)&&dist2(h.pos,boss_.warning)<=r*r&&sight(boss_.pos,h.pos))damage(h,14+boss_.warningPhase*5);}boss_.recovery=unsigned(22-boss_.phase*4);boss_.target=-1;}return;}
         if(boss_.recovery){--boss_.recovery;return;}
         std::int64_t best=1000*1000;int who=-1;for(unsigned i=0;i<count_;++i){const auto& h=heroes_[i];const auto d=dist2(h.pos,boss_.pos);if(ready(h)&&d<best&&sight(boss_.pos,h.pos)){best=d;who=int(i);}}
-        if(who<0)return;
+        if(who<0){
+            if(wilderness_){
+                const auto home=centre(map_.guardian);const int offsets[4]={0,2,0,-2};
+                const Vec patrol{home.x,home.y+offsets[(ticks_/140)%4]*cell};
+                if(clear(patrol))approach(boss_.pos,patrol,5);
+            }return;
+        }
         const auto p=heroes_[std::size_t(who)].pos;
         if(best<=350*350){boss_.warning=p;boss_.warningPhase=boss_.phase;boss_.target=who;boss_.telegraph=unsigned(19-boss_.phase*3);return;}
         const int x=(p.x>boss_.pos.x)-(p.x<boss_.pos.x),y=(p.y>boss_.pos.y)-(p.y<boss_.pos.y);const int s=x&&y?5:7;move(boss_.pos,x*s,y*s);
