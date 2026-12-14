@@ -7,3 +7,5 @@
 
 .portrait[hidden]{display:none!important}#townSatchel .portrait-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}#townSatchel .portrait-head h3{margin:0}#townSatchel .portrait{width:36px;height:36px}.dialog .portrait{width:40px;height:40px}
 @media(max-width:650px){#townSatchel .portrait{width:28px;height:28px}.dialog .portrait{display:none}}
+
+.town-chat .chat-log{height:min(300px,42dvh);overflow:auto;overflow-wrap:anywhere;padding:10px;background:#070e10;border:1px solid #65776c55;margin:10px 0;font-size:13px;line-height:1.5}.town-chat .chat-log p{margin:7px 0;color:#e1ded2}.town-chat .chat-log strong{color:#adcebd}.town-chat form{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:6px;margin-bottom:8px}.town-chat input,.town-chat select{min-width:0;width:100%;font:inherit;color:#e7f5e7;background:#101e1d;border:1px solid #809587;padding:8px}.town-chat .journal-note{margin:8px 0 0}.town-chat button{min-height:32px}#townChatButton[hidden]{display:none!important}

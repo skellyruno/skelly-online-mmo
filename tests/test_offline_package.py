@@ -14,7 +14,7 @@ class Page(HTMLParser):
 text=pathlib.Path(sys.argv[1]).read_text(encoding='utf-8');page=Page();page.feed(text)
 assert not page.remote,page.remote
 assert 'const privateArt={};' in text and 'data:image/jpeg;base64,' not in text
-assert all('/*'+key+'*/' not in text for key in ('WORLD3D','GOTHIC_JS','GOTHIC_CSS','PRIVATE_ART','EXPEDITION_WASM','OFFLINE_JS','SETTLEMENT_JS'))
+assert all('/*'+key+'*/' not in text for key in ('WORLD3D','GOTHIC_JS','GOTHIC_CSS','PRIVATE_ART','EXPEDITION_WASM','OFFLINE_JS','SETTLEMENT_JS','ONLINE_JS'))
 with tempfile.TemporaryDirectory() as tmp:
     for i,s in enumerate(page.scripts):
         f=pathlib.Path(tmp)/f'script{i}.js';f.write_text(s,encoding='utf-8');subprocess.run(['node','--check',str(f)],check=True)

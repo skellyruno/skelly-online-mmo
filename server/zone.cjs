@@ -15,10 +15,12 @@ function provision(db){
   try {tokens.forEach((t,i)=>db.prepare('INSERT INTO players VALUES (?,?)').run(i,hash(t)));db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
   return tokens;
 }
-async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true}){
+async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true,previewPath=null}){
   // Separate SQLite lock database holds a writer reservation for the entire process lifetime.
   // Unlike a PID file, the OS releases the lock on a crash. Canonicalize symlink aliases.
   if(!Number.isInteger(tickMs)||tickMs<10||tickMs>60000)throw Error('Invalid tick cadence');
+  const preview=previewPath===null?null:fs.readFileSync(previewPath);
+  if(preview&&preview.length>8_000_000)throw Error('Preview exceeds size limit');
   const canonical=fs.realpathSync(dbPath);
   if(fs.statSync(canonical).nlink!==1)throw Error('Hard-linked databases are not supported');
   const lock=new DatabaseSync(canonical+'.writer-lock');
@@ -67,19 +69,22 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true}){
   server=http.createServer(async(req,res)=>{
     try{
       if(halted||closing)return fail(res,503,'zone unavailable');
+      const localOrigin='http://127.0.0.1:'+server.address().port;
+      if(req.headers.origin&&req.headers.origin!==localOrigin)return fail(res,403,'origin not allowed');
+      if(req.method==='GET'&&req.url==='/play'&&preview){if(req.headers.host!==localOrigin.slice(7))return fail(res,403,'loopback host required');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"});return res.end(preview);}
       const m=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization||'');
       const player=m&&db.prepare('SELECT id FROM players WHERE token_hash=?').get(hash(m[1]));
       if(!player)return fail(res,401,'unauthorized');const id=player.id;
-      if(req.method==='GET'&&req.url==='/social')return send(res,200,community.view(id));
-      if(req.method==='GET'&&req.url==='/settlement')return send(res,200,town.view(id));
+      if(req.method==='GET'&&req.url==='/social')return send(res,200,{self:id,...community.view(id)});
+      if(req.method==='GET'&&req.url==='/settlement')return send(res,200,{self:id,...town.view(id)});
       if(req.method==='GET'&&req.url==='/state')return send(res,200,snapshot(id));
       if(req.method!=='POST'||!['/action','/profile','/settlement','/social'].includes(req.url))return fail(res,404,'unknown route');
       if(req.headers['content-type']!=='application/json')return fail(res,415,'JSON required');
-      let size=0,buf=[];for await(const chunk of req){size+=chunk.length;if(size>MAX_BODY){fail(res,413,'body too large');return;}buf.push(chunk);}
+      let size=0,buf=[];for await(const chunk of req){size+=chunk.length;if(size>(req.url==='/social'?2048:MAX_BODY)){fail(res,413,'body too large');return;}buf.push(chunk);}
       if(closing||halted)return fail(res,503,'zone unavailable');
       let cmd;try{cmd=JSON.parse(Buffer.concat(buf).toString('utf8'));}catch{return fail(res,400,'invalid JSON');}
-      if(req.url==='/social'){const {status,...result}=community.command(id,cmd);return send(res,status,result);}
-      if(req.url==='/settlement'){const {status,...result}=town.command(id,cmd);return send(res,status,result);}
+      if(req.url==='/social'){const {status,...result}=community.command(id,cmd);return send(res,status,{self:id,...result});}
+      if(req.url==='/settlement'){const {status,...result}=town.command(id,cmd);return send(res,status,{self:id,...result});}
       if(req.url==='/profile'){
         if(!cmd||Object.keys(cmd).sort().join(',')!=='action,item'||!['craft','equip'].includes(cmd.action)||typeof cmd.item!=='string'||cmd.item.length>64)return fail(res,400,'invalid profile command');
         const result=profile.mutate(db,id,cmd,e.zone_state(id,4),e.zone_state(id,5),!!e.zone_info(8));
@@ -97,4 +102,4 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true}){
   }catch(err){if(server&&server.listening)await new Promise(r=>server.close(r));release();throw err;}
 }
 module.exports={start,provision};
-if(require.main===module){const [mode,dbPath,wasmPath,port]=process.argv.slice(2);if(!dbPath)throw Error('Usage: node server/zone.cjs provision DB | serve DB WASM [PORT]');if(mode==='provision'){const db=new DatabaseSync(dbPath);try{console.log(JSON.stringify({tokens:provision(db)}));}finally{db.close();}}else if(mode==='serve'){start({dbPath,wasmPath,port:Number(port||8787)}).then(z=>console.log('Loopback zone listening on '+z.port)).catch(e=>{console.error(e);process.exitCode=1;});}else throw Error('unknown mode');}
+if(require.main===module){const [mode,dbPath,wasmPath,port,previewPath]=process.argv.slice(2);if(!dbPath)throw Error('Usage: node server/zone.cjs provision DB | serve DB WASM [PORT]');if(mode==='provision'){const db=new DatabaseSync(dbPath);try{console.log(JSON.stringify({tokens:provision(db)}));}finally{db.close();}}else if(mode==='serve'){start({dbPath,wasmPath,port:Number(port||8787),previewPath:previewPath||null}).then(z=>console.log('Loopback zone listening on '+z.port)).catch(e=>{console.error(e);process.exitCode=1;});}else throw Error('unknown mode');}

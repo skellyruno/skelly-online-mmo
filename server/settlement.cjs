@@ -11,7 +11,7 @@ function init(db,clock=()=>performance.now()){
  const last=new Map();
  function read(id){const row=load.get(id),town=createSettlement();if(!row||!town.restore(JSON.parse(row.checkpoint)))throw Error('Invalid server settlement checkpoint');return {town,sequence:row.sequence};}
  function standings(s){return {keepers:20*(Number(s.lit)+Number(s.projects.hall)),artisans:20*(Number(s.house)+Number(s.projects.spire)),wardens:20*Number(s.projects.watchtower)};}
- function view(id){const {town,sequence}=read(id),s=town.snapshot();const regional={keepers:0,artisans:0,wardens:0,restoredProperties:0};for(const p of db.prepare('SELECT player FROM settlement_v1').all()){const v=read(p.player).town.snapshot();for(const [k,n] of Object.entries(standings(v)))regional[k]+=n;regional.restoredProperties+=Number(v.lit)+Number(v.house)+Object.values(v.projects).filter(Boolean).length;}return {sequence,town:s,standing:standings(s),regional};}
+ function view(id){const {town,sequence}=read(id),s=town.snapshot();s.message='Server progress synchronized.';const regional={keepers:0,artisans:0,wardens:0,restoredProperties:0};for(const p of db.prepare('SELECT player FROM settlement_v1').all()){const v=read(p.player).town.snapshot();for(const [k,n] of Object.entries(standings(v)))regional[k]+=n;regional.restoredProperties+=Number(v.lit)+Number(v.house)+Object.values(v.projects).filter(Boolean).length;}return {sequence,town:s,standing:standings(s),regional};}
  function command(id,c){
   if(!c||typeof c!=='object'||Array.isArray(c)||!Number.isSafeInteger(c.sequence)||c.sequence<1||c.sequence>LIMIT)return {status:400,error:'invalid sequence'};
   const keys=Object.keys(c).sort().join(',');
@@ -29,9 +29,19 @@ function init(db,clock=()=>performance.now()){
    const applied=movement||town.action(c.op,c.key);
    const cp=town.checkpoint(),encoded=JSON.stringify(cp),verify=createSettlement();if(!verify.restore(cp))throw Error('invalid generated settlement state');
    if(write.run(c.sequence,encoded,id).changes!==1)throw Error('missing settlement player');db.exec('COMMIT');last.set(id,now);
-   return {status:200,applied,...view(id)};
+   const next=view(id);next.town.message=town.snapshot().message;return {status:200,applied,...next};
   }catch(err){if(db.isTransaction)db.exec('ROLLBACK');throw err;}
  }
- return {view,command};
+ function contributeWaystone(id){
+  if(!db.isTransaction)throw Error('Waystone requires transaction');
+  const {town,sequence}=read(id),cp=town.checkpoint();
+  if(cp.interior||!cp.quest||town.snapshot().target!=='guide')return false;
+  const cost={timber:2,stone:2,echo:1};
+  if(Object.entries(cost).some(([k,n])=>cp.items[k]<n))return false;
+  for(const [k,n] of Object.entries(cost))cp.items[k]-=n;
+  const verify=createSettlement();if(!verify.restore(cp))throw Error('Invalid waystone debit');
+  if(write.run(sequence,JSON.stringify(cp),id).changes!==1)throw Error('missing contributor');return true;
+ }
+ return {view,command,contributeWaystone};
 }
 module.exports={init};

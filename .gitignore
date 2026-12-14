@@ -6,3 +6,6 @@
 /build/
 *.sln
 __pycache__/
+
+/local-data/
+/runtime/
