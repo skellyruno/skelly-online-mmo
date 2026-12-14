@@ -12,9 +12,25 @@ try{
  while(q.length){const [x,z]=q.shift(),k=z*s.width+x;if(seen.has(k)||x<0||z<0||x>=s.width||z>=s.height||!s.tiles[k])continue;seen.add(k);q.push([x+1,z],[x-1,z],[x,z+1],[x,z-1]);}
  for(const n of academy.SITES)assert(seen.has(Math.round(n.z)*s.width+Math.round(n.x)),n.id);
  function at(id,key){
-  const n=academy.SITES.find(n=>n.id===key),row=db.prepare('SELECT checkpoint FROM settlement_v1 WHERE player=?').get(id),cp=JSON.parse(row.checkpoint);
-  cp.x=n.x;cp.z=n.z;const check=createSettlement();assert(check.restore(cp),'valid landmark position '+key);
-  db.prepare('UPDATE settlement_v1 SET checkpoint=? WHERE player=?').run(JSON.stringify(cp),id);
+  const n=academy.SITES.find(n=>n.id===key),initial=town.view(id).town;
+  const start=[Math.round(initial.x),Math.round(initial.z)],end=[Math.round(n.x),Math.round(n.z)];
+  const k=(x,z)=>z*s.width+x,prev=new Map([[k(...start),null]]),queue=[start];
+  while(queue.length&&!prev.has(k(...end))){
+   const [x,z]=queue.shift();
+   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=x+dx,b=z+dz,i=k(a,b);if(a<0||b<0||a>=s.width||b>=s.height||!s.tiles[i]||prev.has(i))continue;
+    if(s.sites.some(v=>['guide','merchant','craft','build'].includes(v.role)&&Math.hypot(a-v.x,b-v.z)<.75))continue;
+    prev.set(i,[x,z]);queue.push([a,b]);
+   }
+  }
+  assert(prev.has(k(...end)),key+' path');
+  const route=[];let p=end;while(p){route.push(p);p=prev.get(k(...p));}route.reverse();route.push([n.x,n.z]);
+  for(const [x,z] of route){
+   for(let i=0;i<40;i++){
+    const v=town.view(id),dx=x-v.town.x,dz=z-v.town.z;if(Math.abs(dx)<=.07&&Math.abs(dz)<=.07)break;
+    const r=town.command(id,{op:'step',sequence:v.sequence+1,dx:Math.abs(dx)>.07?Math.sign(dx):0,dz:Math.abs(dz)>.07?Math.sign(dz):0});assert.equal(r.status,200);
+    if(i===39)throw Error('Blocked route '+key+' '+x+','+z);
+   }
+  }
   assert.equal(town.view(id).town.target,key);
  }
  at(0,'academy');assert.equal(c(0,'enroll',{...enroll,name:'<bad>'}).status,409);assert.equal(c(0,'enroll',enroll).status,200);

@@ -75,7 +75,7 @@ function init(db,town=null){
    let p=get(id);
    const reject=(status,error)=>{db.exec('ROLLBACK');return {status,error};};
    if(c.sequence!==(p?.seq||0)+1)return reject(409,'Refresh ritual state');
-   const at=site=>!!town&&town.view(id).town.target===site&&!town.view(id).town.interior;
+   const at=site=>{const s=town?.view(id).town;return !!s&&!s.interior&&s.target===site;};
    if(c.action==='enroll'){
     if(p||!at('academy')||typeof c.path!=='string'||!Object.hasOwn(PATHS,c.path)||!academy.appearance(c.name,c.robe))return reject(409,'Visit the academy and choose a valid name, path and robe');
     p=fresh(id,c.path);p.academy={name:c.name,robe:c.robe,lesson:0,graduated:false};
