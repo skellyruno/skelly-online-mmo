@@ -8,7 +8,7 @@ const db=new DatabaseSync(':memory:');try{
  db.prepare('UPDATE ritual_characters_v1 SET data=? WHERE player=0').run(JSON.stringify(p));
  let site='first-echo';const t=init(db,{view:()=>({town:{target:site,interior:false}})}),call=(a,e={})=>t.command(0,{action:a,sequence:t.view(0).character.seq+1,...e});
  assert.equal(t.view(0).deckLimit,10);
- const deck=t.view(0).unlocked;assert.equal(call('deck',{deck}).status,200);assert(deck.length>6);
+ const deck=t.view(0).unlocked.slice(0,t.view(0).deckLimit);assert.equal(call('deck',{deck}).status,200);assert(deck.length>6);
  assert.equal(call('challenge',{stage:0}).status,200);
  let e=t.view(0).encounter;assert(e.add.hp>0);assert.equal(e.enemy.hp,100);
  assert.equal(call('cast',{room:e.id,round:1,art:'pulse',target:-2}).status,200);

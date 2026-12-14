@@ -19,6 +19,6 @@ try{
   const tiles=city.tiles(region),seen=new Set(),q=[region.spawn];while(q.length){const [x,z]=q.shift(),k=z*region.width+x;if(x<0||z<0||x>=region.width||z>=region.height||seen.has(k)||!tiles[k])continue;seen.add(k);q.push([x+1,z],[x-1,z],[x,z+1],[x,z-1]);}
   for(const n of region.sites)assert(seen.has(n.z*region.width+n.x),id+':'+n.id);
  }
- assert.equal(ritual.STAGES.length,6);assert.equal(Object.keys(ritual.ARTS).length,33);
+ assert.equal(ritual.STAGES.length,6);assert.equal(Object.keys(ritual.ARTS).length,36);
  console.log('City regions: physical entry, walkable hall, master lesson, exact persisted position, room isolation, return anchor and all landmark connectivity');
 }finally{db.close();}

@@ -4,7 +4,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ritual-')),file=path.join(dir,'db');let db=new DatabaseSync(file);
 try{
  db.exec('CREATE TABLE players(id INTEGER PRIMARY KEY);INSERT INTO players VALUES (0),(1);PRAGMA foreign_keys=ON;');
- let r=init(db);assert.equal(Object.keys(PATHS).length,7);assert.equal(Object.keys(ARTS).length,33);
+ let r=init(db);assert.equal(Object.keys(PATHS).length,7);assert.equal(Object.keys(ARTS).length,36);
  const c=(id,action,extra={})=>r.command(id,{action,sequence:(r.view(id).character?.seq||0)+1,...extra});
  assert.equal(c(0,'create',{path:'necromancy'}).status,200);assert.equal(c(1,'create',{path:'celestial'}).status,200);
  assert.equal(c(0,'create',{path:'martial'}).status,409);

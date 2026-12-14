@@ -77,6 +77,7 @@ jobs:
       - run: node tests/settlement_expansion_tests.cjs
       - run: node tests/workshop_tests.cjs
       - run: node tests/world_lighting_tests.cjs
+      - run: node tests/ritual_presentation_tests.cjs
       - run: python3 web/build.py build-awakening.html
       - run: python3 web/build_expedition.py build-expedition.html --wasm build-expedition.wasm
       - run: python3 tests/test_offline_package.py build-expedition.html
@@ -127,3 +128,16 @@ jobs:
           name: cinematic-renderer-captures
           path: build/cinematic-captures
           if-no-files-found: warn
+
+  asset-handoff:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - run: python3 tools/export_asset_handoff.py build/asset-handoff
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: skell-online-offline-asset-handoff
+          path: build/asset-handoff
+          if-no-files-found: error

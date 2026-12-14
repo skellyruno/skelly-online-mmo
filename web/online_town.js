@@ -131,7 +131,7 @@ function installOnlineTown(api,transport=null){
   if(economyNotice)contents.append(el('p',economyNotice,'journal-note'));
  }
  let ritualState=null,ritualBusy=false,ritualNotice='',ritualPolling=false,ritualScene=null,ritualHost=null,ritualSceneId=null,lastRitualEvent='',ritualPlayUntil=0,ritualPlayTimer=null;
- function disposeRitualScene(){clearTimeout(ritualPlayTimer);ritualPlayUntil=0;ritualScene?.dispose();ritualScene=null;ritualHost?.remove();ritualHost=null;ritualSceneId=null;lastRitualEvent='';}
+ function disposeRitualScene(){api.stopRitualSound?.();clearTimeout(ritualPlayTimer);ritualPlayUntil=0;ritualScene?.dispose();ritualScene=null;ritualHost?.remove();ritualHost=null;ritualSceneId=null;lastRitualEvent='';}
  async function ritualRequest(action,extra={}){
   if(!active||!connected||ritualBusy||ritualPolling)return;const g=generation;ritualBusy=true;ritualNotice='';renderKey='';refresh();
   try{const v=await request('/ritual',action?{action,sequence:(ritualState?.character?.seq||0)+1,...extra}:null);if(g!==generation||v.self!==town.self)return;ritualState=v.ritual;}
@@ -157,7 +157,7 @@ function installOnlineTown(api,transport=null){
    }else contents.append(ritualHost);
    ritualScene.update({chapter:9,ritual:r,expedition:true,resonant:false,width:13,height:11,tiles:Array(143).fill(1),x:6,z:7.3,ex:6,ez:2.5,enemyHp:r.enemy.hp,mask:7,target:-1,guards:[],markers:[],peers:[],worldClock:{minute:1320,phase:'night',weather:'clear'}});
    const key=r.id+':'+r.round+':'+r.status;
-   if(r.events.length&&key!==lastRitualEvent&&!matchMedia('(prefers-reduced-motion: reduce)').matches){ritualScene.animate(7);ritualPlayUntil=performance.now()+r.events.filter(e=>e.type!=='pass') .length*2200;clearTimeout(ritualPlayTimer);ritualPlayTimer=setTimeout(()=>{renderKey='';refresh();},Math.max(0,ritualPlayUntil-performance.now())+20);}
+   if(r.events.length&&key!==lastRitualEvent&&!matchMedia('(prefers-reduced-motion: reduce)').matches){api.ritualSound?.(r.events);ritualScene.animate(7);ritualPlayUntil=performance.now()+r.events.filter(e=>e.type!=='pass') .length*2200;clearTimeout(ritualPlayTimer);ritualPlayTimer=setTimeout(()=>{renderKey='';refresh();},Math.max(0,ritualPlayUntil-performance.now())+20);}
    lastRitualEvent=key;
   }catch{disposeRitualScene();contents.append(el('p','3D rendering unavailable. Battle controls remain usable.'));}
   line(r.enemy.name,r.enemy.hp+' / '+r.enemy.maxHp+' vitality');if(r.add)line(r.add.name,r.add.hp+' / '+r.add.maxHp+' vitality');
@@ -179,13 +179,14 @@ function installOnlineTown(api,transport=null){
   line('Cultivation path',v.paths[p.path]);line('Trial mastery',p.stage+'/'+v.stages.length+' · '+p.xp+' XP');if(p.academy?.graduated&&p.stage<6)contents.append(el('p','The Buried Bells · A new story arc','journal-note'));
   if(!r){
    if(v.loadout){const l=v.loadout;contents.append(el('h4','Equipment and familiars'));line('Combat bonuses','+'+l.stats.hp+' vitality · +'+l.stats.attack+'% power · '+l.stats.resist+'% resistance');for(const slot of ['ring','mantle','focus']){const owned=l.owned.filter(g=>g.slot===slot);if(!owned.length)continue;const select=el('select');select.setAttribute('aria-label',slot+' equipment');const empty=el('option','Unequipped');empty.value='';select.append(empty);for(const g of owned){const o=el('option',g.name+' · +'+g.hp+' HP / +'+g.attack+'% power / '+g.resist+'% resist');o.value=g.id;o.selected=l.equipped[slot]===g.id;select.append(o);}contents.append(select);button('Equip '+slot,()=>ritualRequest('equip',{slot,item:select.value||null}),locked);}if(l.familiars.length){const select=el('select');select.setAttribute('aria-label','Familiar');const empty=el('option','No familiar');empty.value='';select.append(empty);for(const f of l.familiars){const o=el('option',f.name+' · Rank '+f.rank+' · '+f.talent+' · Bond '+f.bond+'/20');o.value=f.id;o.selected=l.familiar===f.id;select.append(o);}contents.append(select);button('Bind familiar',()=>ritualRequest('familiar',{item:select.value||null}),locked);}const gates=['first-echo','lantern-trial','ossuary-gate','sealed-folio','bell-gate','nameless-gate'];if(l.lastDrop)line('Last reward',l.owned.find(g=>g.id===l.lastDrop)?.name||l.lastDrop);for(let i=0;i<p.stage;i++){const off=locked||!!p.academy&&town.town.target!==gates[i];button('Replay '+v.stages[i].name+' · '+l.replays[i]+' clears',()=>ritualRequest('replay',{stage:i}),off);if(p.stage>=2)button('Twin challenge · '+v.stages[i].name+' · gear reward',()=>ritualRequest('challenge',{stage:i}),off);}}
-   if(p.stage>=v.stages.length||p.stage>=3&&!p.academy?.graduated){contents.append(el('p','Return to the academy to begin the next story arc.'));return;}
-   line('Next trial',v.stages[p.stage].name);
+   const complete=p.stage>=v.stages.length||p.stage>=3&&!p.academy?.graduated;
+   if(!complete)line('Next trial',v.stages[p.stage].name);
    const selection=el('fieldset');selection.append(el('legend','Art collection · select 6–'+v.deckLimit+', including Pulse'));
    const checks=[];
    for(const id of v.unlocked){const a=v.arts[id],label=el('label'),check=el('input');check.type='checkbox';check.checked=p.deck.includes(id);check.disabled=locked||id==='pulse';label.append(check,document.createTextNode(a.name+' · '+a.cost+' resonance'));selection.append(label,el('br'));checks.push([id,check]);}
    contents.append(selection);
    button('Save art collection',()=>ritualRequest('deck',{deck:checks.filter(([,c])=>c.checked).map(([id])=>id)}),locked);
+   if(complete){contents.append(el('p',p.stage>=v.stages.length?'Campaign complete. Return to defeated trial gates to replay or challenge them.':'Return to the academy to begin the next story arc.'));return;}
    button('Enter solo trial',()=>ritualRequest('start',{mode:'solo'}),locked||!!p.academy&&town.town.target!==v.academy.objective.site);
    button('Invite other Returned',()=>ritualRequest('start',{mode:'duo'}),locked||!!p.academy&&town.town.target!==v.academy.objective.site);
    if(v.invite)button('Join cooperative trial',()=>ritualRequest('join',{room:v.invite.id}),locked||!!p.academy&&town.town.target!==v.academy.objective.site);

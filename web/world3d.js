@@ -18,6 +18,17 @@ function worldLightForMinute(minute){
   const sun=altitude>=0,arc=sun?angle:angle+Math.PI;
   return {key:String(q),day,twilight,ambient,fog,sky,orb:{x:.5-.32*Math.cos(arc),y:.32-.22*Math.abs(altitude),color:sun?[255,222,168]:[214,219,228]}};
 }
+// Adapted from Spellbreak's src/shared/classes/spring.ts (pinned provenance in third_party).
+// Battle-only vector spring; exploration retains collision-aware non-overshooting smoothing.
+function ritualCameraSpring(position,velocity,target,dt){
+  if(!Number.isFinite(dt)||dt<=0)return position;
+  const bounded=Math.min(dt,.1),steps=Math.max(1,Math.ceil(bounded/(1/40))),scaledDt=(bounded/steps*4)/8;
+  for(let j=0;j<steps*8;j++)for(let k=0;k<3;k++){
+    const force=target[k]-position[k],acceleration=force*50/5-velocity[k]*6.4;
+    velocity[k]+=acceleration*scaledDt;position[k]+=velocity[k]*scaledDt;
+  }
+  return position;
+}
 function createWorld3D(canvas, assets, art={},forceSoftware=false) {
   const gl=forceSoftware?null:canvas.getContext('webgl',{antialias:true,alpha:true});
   const soft=gl?null:canvas.getContext('2d',{alpha:false});if(!gl&&!soft)throw Error('No render context');
@@ -370,7 +381,7 @@ void main(){float d=length(p-eye);float f=1.-exp(-d*d*density);float grain=fract
     sceneLamps=[[6,1.5,5,c],[3,1.5,7,gold],[9,1.5,7,gold],[6,1.5,2,c]];
     // Solid surrounding chamber, not an isolated platform in empty space.
     box(out,6,-.35,5,22,.46,20,edge);box(out,6,5.4,-2.1,22,3.8,.5,stone);for(let x=-3;x<=15;x+=3){box(out,x,4.15,-1.8,.35,2.4,.45,trim);archMasonry(out,x,-1.49,1.05,.8,3.3);}for(let x=-3;x<=15;x++){box(out,x,1.65,-1.7,.99,3.3,.6,stone);box(out,x,3.38,-1.7,1.01,.16,.75,trim);if(x%3===0){archMasonry(out,x,-1.33,1.15,.78,1.72);box(out,x,1.48,-1.32,.85,1.85,.05,dark);box(out,x,1.54,-1.27,.49,1.34,.035,rgb(139,104,61),true);}}
-    for(let z=-1;z<=12;z++){for(const x of [-3,15]){box(out,x,.7,z,.6,1.4,.99,stone);box(out,x,1.48,z,.73,.16,1.01,trim);}}
+    for(let z=-1;z<=12;z++){for(const x of [-3,15]){box(out,x,2.15,z,.6,4.3,.99,stone);box(out,x,4.38,z,.73,.16,1.01,trim);if(z%3===0){box(out,x,2.2,z,.83,4.4,.23,trim);}}}
     for(let x=-2;x<=14;x+=2){box(out,x,.09,-.8,1.7,.18,.9,trim);}
     for(let z=0;z<11;z++)for(let x=0;x<13;x++){box(out,x,-.11,z,.98,.2,.98,p.map(v=>v*(.83+.22*hash(x,z,42))));}
     for(let i=0;i<12;i++){const a=i*Math.PI/6;if(Math.sin(a)>.35)continue;const x=6+5.7*Math.cos(a),z=5+4.8*Math.sin(a);box(out,x,.12,z,.82,.24,.82,trim);box(out,x,1.25,z,.38,2.2,.38,stone);box(out,x,2.4,z,.64,.20,.64,trim);crystal(out,x,2.55,z,.12,.34,i%2?gold:green);}
@@ -468,7 +479,7 @@ void main(){float d=length(p-eye);float f=1.-exp(-d*d*density);float grain=fract
     }rasterCtx.putImageData(rasterImage,0,0);soft.drawImage(rasterCanvas,0,0,w,h);
     canvas.dataset.softwareFrameMs=(performance.now()-started).toFixed(2);canvas.dataset.visibleTriangles=String(count);canvas.dataset.staticProjectionCache=String(cacheHit);canvas.dataset.softwareDepth='true';
   }
-  let orbit=0,zoom=1,drag=null;
+  let orbit=0,zoom=1,drag=null,cameraVelocity=[0,0,0];
   const canOrbit=()=>state?.town&&!state.ritual&&view!=='overview';
   const onWheel=e=>{if(!canOrbit())return;e.preventDefault();zoom=Math.max(.68,Math.min(1.65,zoom*Math.exp(e.deltaY*.001)));};
   const onDown=e=>{if(!canOrbit()||!(e.button===2||e.altKey&&e.button===0))return;e.preventDefault();drag={id:e.pointerId,x:e.clientX};canvas.setPointerCapture?.(e.pointerId);};
@@ -489,7 +500,7 @@ void main(){float d=length(p-eye);float f=1.-exp(-d*d*density);float grain=fract
       const blocked=(eye)=>{for(let i=1;i<=16;i++){const q=i/16,x=Math.round(display.x+(eye[0]-display.x)*q),z=Math.round(display.z+(eye[2]-display.z)*q),y=1.35+(eye[1]-1.35)*q;if(x>=0&&z>=0&&x<state.width&&z<state.height&&!state.tiles[z*state.width+x]&&y<1.95)return true;}return false;};
       if(blocked(desired)){desired.splice(0,3,display.x+.35,4.1,display.z+1.9);target.splice(0,3,display.x,.72,display.z-.3);}if(focus&&blocked(focus))focus=desired.slice();
     }
-    if(!focus)focus=desired.slice();focus=focus.map((v,i)=>Math.abs(desired[i]-v)<.0005?desired[i]:v+(desired[i]-v)*(1-Math.exp(-dt*8)));const width=Math.max(1,Math.round(canvas.clientWidth*Math.min(2,devicePixelRatio||1))),height=Math.max(1,Math.round(canvas.clientHeight*Math.min(2,devicePixelRatio||1)));if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+    if(!focus){focus=desired.slice();cameraVelocity.fill(0);}if(state.ritual){ritualCameraSpring(focus,cameraVelocity,desired,dt);}else{cameraVelocity.fill(0);focus=focus.map((v,i)=>Math.abs(desired[i]-v)<.0005?desired[i]:v+(desired[i]-v)*(1-Math.exp(-dt*8)));}const width=Math.max(1,Math.round(canvas.clientWidth*Math.min(2,devicePixelRatio||1))),height=Math.max(1,Math.round(canvas.clientHeight*Math.min(2,devicePixelRatio||1)));if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
     canvas.dataset.cameraOrbit=orbit.toFixed(3);canvas.dataset.cameraZoom=zoom.toFixed(3);const fog=lighting.fog||(state.town?[.18,.24,.245]:[.15,.195,.22]),mat=matrix(focus,target,width/height);if(gl){gl.viewport(0,0,width,height);gl.clearColor(...(state.interior?[.047,.063,.059]:fog),vista&&!state.interior?0:1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.uniformMatrix4fv(vp,false,mat);gl.uniform3fv(eyeU,focus);gl.uniform3fv(fogU,fog);gl.uniform3fv(ambientU,lighting.ambient);gl.uniform1f(materialU,state.ritual||state.district||state.wilderness?1:0);gl.uniform1f(densityU,(state.expedition&&view==='overview'?.00017:.0016)*(lighting.densityScale||1));drawBuffer(buffers[0],staticCount);}
     const out=[];for(let i=0;i<3;i++)if(!(state.mask&(1<<i))){let [x,z]=state.markers[i];crystal(out,x,.58+Math.sin(t*2+i)*.055,z,.16,.47,green);ring(out,x,z,.42,green);}if(state.expedition){if(state.target>=0)ring(out,state.sx,state.sz,state.warningRadius,red);for(let g of state.guards){if(g.hp>0&&g.phase===2)ring(out,g.wx,g.wz,g.range,red);}}else if(state.target>=0){for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)if(Math.abs(dx)+Math.abs(dz)<=1)ring(out,state.sx+dx,state.sz+dz,.44,red);}
     if(state.ritual){const e=state.ritual.enemy,cue=ritualCue(state.ritual,t-actionStart),events=state.ritual.events.filter(e=>e.type!=='pass');let vitality=null;if(cue&&state.ritual.playback){const i=Math.floor((t-actionStart)/spellTime);vitality=cue.q>=.80?events[i]?.vitality:i>0?events[i-1]?.vitality:state.ritual.playback.before;}if((vitality?.enemy??e.hp)>0)actor(out,state.ritual.add?4.6:6,2.5,'boss',t,false,0);if(state.ritual.add&&(vitality?.add??state.ritual.add.hp)>0)actor(out,7.4,2.5,'boss',t,false,0);for(const a of state.ritual.players){const x=a.id===0?4.6:7.4,z=7.3;if((vitality?.players?.find(p=>p.id===a.id)?.hp??a.hp)>0){const saved=styleIndex;styleIndex=['ash','crimson','verdant'].indexOf(a.robe);if(styleIndex<0)styleIndex=0;actor(out,x,z,'player',t,false,Math.PI);styleIndex=saved;}ring(out,x,z,.65,a.ready?gold:green);if(a.familiar){const color=a.familiar==='lantern-wisp'?gold:a.familiar==='grave-raven'?rgb(151,164,220):green,px=x+.65,pz=z+.28,py=.65+.10*Math.sin(t*3);crystal(out,px,py,pz,.09,.21,color);if(a.familiar!=='lantern-wisp')for(const d of [-1,1])tri(out,[px,py+.08,pz],[px+d*.25,py+.12*Math.sin(t*9),pz+.05],[px+d*.13,py-.04,pz+.18],color,true);}}if(cue){const {e:event,q}=cue,look=ritualArt[event.artId],c=look?rgb(...look[1]):event.type==='enemy'?red:event.type==='heal'?gold:green;const x=event.actor===1?7.4:4.6,z=7.3;for(let j=0;j<3;j++)ring(out,6,5,.8+q*2+j*.25,c);const enemyX=state.ritual.add?(event.enemyTarget===-2?7.4:4.6):6;const src=event.type==='enemy'?[enemyX,1.2,2.5]:[x,1.1,z],dst=event.type==='enemy'?[event.target===1?7.4:4.6,.8,7.3]:['heal','ward','bless'].includes(event.type)?[event.target===1?7.4:4.6,.8,7.3]:[enemyX,1.1,2.5];
@@ -522,4 +533,4 @@ function createResilientWorld3D(canvas,assets,art={}){
   return {dispose(){adapter?.dispose();adapter=null;snapshot=null;},update(s){snapshot=s;adapter.update(s);},setView(v){mode=v;adapter.setView(v);},setStyle(i){style=i;adapter.setStyle(i);},animate(a,elapsed=0){adapter.animate(a,elapsed);}};
 }
 
-if(typeof module!=='undefined'&&module.exports)module.exports={worldLightForMinute,weatherLight};
+if(typeof module!=='undefined'&&module.exports)module.exports={worldLightForMinute,weatherLight,ritualCameraSpring};

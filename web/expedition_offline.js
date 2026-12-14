@@ -11,15 +11,29 @@ async function createExpeditionOffline(encoded){
     else if(path==='/reset')handle=e.expedition_resonant_create();else if(path!=='/state')throw Error('Invalid route');return state();
   }};
 }
+// Original procedural spell timbres. Each event gets its own bounded set of voices.
+function ritualVoiceSpec(e){
+ const p={
+  'grave-host':[65,98,131,'triangle',.58],ossuary:[65,98,131,'triangle',.58],
+  'sun-crown':[261,392,523,'sine',.85],'void-serpent':[55,82,110,'sawtooth',.35],
+  'storm-phoenix':[196,294,440,'triangle',1.65],'iron-colossus':[46,69,92,'triangle',.45],
+  'mirror-wraith':[174,233,349,'sine',.68],'choir-of-echoes':[146.83,174.61,220,'sine',1.01]
+ }[e.artId];const fallback={attack:[110,165,220,'triangle',.55],drain:[82,123,164,'sine',.5],heal:[220,330,440,'sine',1.3],ward:[146,220,293,'triangle',.95],bless:[174,261,349,'sine',1.22],curse:[73,109,146,'triangle',.52],enemy:[58,87,116,'triangle',.42]}[e.type];
+ const v=p||fallback;if(!v)return [];return [0,1,2].map((i)=>({frequency:v[i],end:v[i]*v[4],type:v[3],delay:i*.12,duration:Math.min(1.1,.58+i*.17),gain:.035})).concat([{frequency:v[0]*.68,end:32,type:'sine',delay:1.30,duration:.48,gain:.07}]);
+}
 // Original phase-aligned score, based on the project's existing procedural score.
 function createExpeditionAudio(){
-  let ctx=null,master=null,gains=[],sources=[],enabled=false,combat=false,ritual=false,voices=new Set();
+  let ctx=null,master=null,gains=[],sources=[],enabled=false,combat=false,ritual=false,voices=new Set(),spellVoices=new Set();
   const setMix=()=>{if(!ctx)return;const levels=ritual?[.35,.16,.67]:combat?[.37,.72,.12]:[.72,.04,.17];gains.forEach((g,i)=>g.gain.setTargetAtTime(levels[i],ctx.currentTime,.23));};
   async function toggle(){
     if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination);const sr=ctx.sampleRate,n=sr*8,tau=2*Math.PI;
       for(let k=0;k<3;k++){const buf=ctx.createBuffer(1,n,sr),a=buf.getChannelData(0);for(let i=0;i<n;i++){const t=i/n,o=c=>Math.sin(tau*c*t),drone=(o(293)+.34*o(586)+.13*o(879))/1.47,chord=.55*o(440)+.27*o(698)+.18*o(880),breath=.65+.35*o(1),pulse=(.5+.5*o(16))**5,sway=(.5+.5*o(3))**2;a[i]=k===0?.16*drone*breath+.10*chord*(.65+.35*o(2)):k===1?.21*(.65*o(293)+.35*o(294))*pulse+.08*o(1172)*pulse*breath:.14*chord*sway+.06*o(1173)*(.5+.5*o(6));}const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=buf;src.loop=true;g.gain.value=0;src.connect(g);g.connect(master);sources.push(src);gains.push(g);}const at=ctx.currentTime+.05;sources.forEach(s=>s.start(at));}
-    await ctx.resume();enabled=!enabled;master.gain.setTargetAtTime(enabled?.55:0,ctx.currentTime,.08);setMix();return enabled;
+    await ctx.resume();enabled=!enabled;if(!enabled)stopSpells();master.gain.setTargetAtTime(enabled?.55:0,ctx.currentTime,.08);setMix();return enabled;
   }
   function note(n){if(!enabled||!ctx||n<1||n>4||voices.size>=4)return;const f=[146.832,174.614,220,261.626][n-1],o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.type='sine';o.frequency.value=f*2;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.10,t+.018);g.gain.exponentialRampToValueAtTime(.0001,t+.35);o.connect(g);g.connect(master);voices.add(o);o.start(t);o.stop(t+.36);o.onended=()=>{voices.delete(o);o.disconnect();g.disconnect();};}
-  return {toggle,note,mix(c,r){if(c!==combat||r!==ritual){combat=c;ritual=r;setMix();}}};
+  function stopSpells(){for(const o of spellVoices){try{o.stop();}catch{}}spellVoices.clear();}
+  function spells(events){stopSpells();if(!enabled||!ctx||ctx.state!=='running')return;const start=ctx.currentTime+.025;events.filter(e=>e.type!=='pass').slice(0,4).forEach((e,i)=>{for(const s of ritualVoiceSpec(e)){const o=ctx.createOscillator(),g=ctx.createGain(),t=start+i*2.2+s.delay;o.type=s.type;o.frequency.setValueAtTime(s.frequency,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,s.end),t+s.duration);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(s.gain,t+.035);g.gain.exponentialRampToValueAtTime(.0001,t+s.duration);o.connect(g);g.connect(master);spellVoices.add(o);o.onended=()=>{spellVoices.delete(o);o.disconnect();g.disconnect();};o.start(t);o.stop(t+s.duration+.015);}});}
+  return {toggle,note,spells,stopSpells,mix(c,r){if(c!==combat||r!==ritual){combat=c;ritual=r;setMix();}}};
 }
+
+if(typeof module!=='undefined'&&module.exports)module.exports={ritualVoiceSpec};
