@@ -83,23 +83,28 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true,previewPat
       if(req.method==='GET'&&req.url==='/social')return send(res,200,{self:id,...community.view(id)});
       if(req.method==='GET'&&req.url==='/settlement')return send(res,200,{self:id,...town.view(id)});
       if(req.method==='GET'&&req.url==='/expedition')return send(res,200,{self:id,...trials.view(id),bridge:wild.enabled,progress:wild.view(id)});
-      if(req.method==='GET'&&['/wilderness/layout','/wilderness/state','/wilderness/sync'].includes(req.url)){
+      if(req.method==='GET'&&['/wilderness/layout','/wilderness/state'].includes(req.url)){
         if(req.headers.host!==localOrigin.slice(7))return fail(res,403,'loopback host required');
         const r=await wild.request(id,req.url.slice(11));return send(res,r.status,r.data);
       }
       if(req.method==='GET'&&req.url==='/state')return send(res,200,snapshot(id));
-      if(req.method!=='POST'||!['/action','/profile','/settlement','/social','/expedition','/wilderness/input'].includes(req.url))return fail(res,404,'unknown route');
+      if(req.method!=='POST'||!['/action','/profile','/settlement','/social','/expedition','/wilderness/input','/wilderness/sync'].includes(req.url))return fail(res,404,'unknown route');
       if(req.headers['content-type']!=='application/json')return fail(res,415,'JSON required');
       let size=0,buf=[];for await(const chunk of req){size+=chunk.length;if(size>(req.url==='/social'?2048:MAX_BODY)){fail(res,413,'body too large');return;}buf.push(chunk);}
       if(closing||halted)return fail(res,503,'zone unavailable');
       let cmd;try{cmd=JSON.parse(Buffer.concat(buf).toString('utf8'));}catch{return fail(res,400,'invalid JSON');}
+      if(req.url==='/wilderness/sync'){
+        if(req.headers.host!==localOrigin.slice(7))return fail(res,403,'loopback host required');
+        if(!cmd||Object.keys(cmd).join(',')!=='action'||cmd.action!=='sync')return fail(res,400,'invalid wilderness sync');
+        const r=await wild.request(id,'/sync');return send(res,r.status,r.data);
+      }
       if(req.url==='/wilderness/input'){
         if(req.headers.host!==localOrigin.slice(7))return fail(res,403,'loopback host required');
         const r=await wild.request(id,'/input',cmd);return send(res,r.status,r.data);
       }
       if(req.url==='/expedition'){
         if(!cmd||Object.keys(cmd).join(',')!=='action'||cmd.action!=='claim')return fail(res,400,'invalid expedition command');
-        const {status,...result}=await trials.claim(id);return send(res,status,{self:id,...result});
+        const {status,...result}=await trials.claim(id);return send(res,status,{self:id,...result,bridge:wild.enabled,progress:wild.view(id)});
       }
       if(req.url==='/social'){const {status,...result}=community.command(id,cmd);return send(res,status,{self:id,...result});}
       if(req.url==='/settlement'){const {status,...result}=town.command(id,cmd);return send(res,status,{self:id,...result});}

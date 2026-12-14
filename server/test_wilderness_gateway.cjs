@@ -37,18 +37,20 @@ const action=http.createServer(async(req,res)=>{
   assert.equal((await call(0,'/wilderness/input',{sequence:1,input:[1,0,0,0,0,0],player:1}))[0],400);
   assert.equal((await call(1,'/wilderness/input',{sequence:1,input:[1,0,0,0,0,0]}))[0],200);
   assert.equal(received.at(-1).i,1);
-  const a=(await call(0,'/wilderness/sync'))[1];assert.equal(a.progress.xp,195);assert.equal(a.progress.materials['Warden Bone'],1);
-  assert.deepEqual((await call(0,'/wilderness/sync'))[1],a);
-  assert.equal((await call(1,'/wilderness/sync'))[1].progress.xp,0);
+  assert.equal((await call(0,'/wilderness/sync'))[0],404);
+  assert.equal((await call(0,'/wilderness/sync',{action:'sync',player:1}))[0],400);
+  const a=(await call(0,'/wilderness/sync',{action:'sync'}))[1];assert.equal(a.progress.xp,195);assert.equal(a.progress.materials['Warden Bone'],1);
+  assert.deepEqual((await call(0,'/wilderness/sync',{action:'sync'}))[1],a);
+  assert.equal((await call(1,'/wilderness/sync',{action:'sync'}))[1].progress.xp,0);
   assert.equal((await call(0,'/state'))[1].profile.wilderness.xp,195);
   assert.equal((await call(0,'/expedition',{action:'claim'}))[1].owned,true);
-  wrong=true;assert.equal((await call(0,'/wilderness/sync'))[0],503);wrong=false;
-  tick=99;assert.equal((await call(0,'/wilderness/sync'))[0],503);tick=101;
-  worldId='b'.repeat(32);assert.equal((await call(0,'/wilderness/sync'))[0],503);worldId='a'.repeat(32);
-  unavailable=true;assert.equal((await call(0,'/wilderness/sync'))[0],503);unavailable=false;
+  wrong=true;assert.equal((await call(0,'/wilderness/sync',{action:'sync'}))[0],503);wrong=false;
+  tick=99;assert.equal((await call(0,'/wilderness/sync',{action:'sync'}))[0],503);tick=101;
+  worldId='b'.repeat(32);assert.equal((await call(0,'/wilderness/sync',{action:'sync'}))[0],503);worldId='a'.repeat(32);
+  unavailable=true;assert.equal((await call(0,'/wilderness/sync',{action:'sync'}))[0],503);unavailable=false;
   await z.close();z=await open();
   assert.equal((await call(0,'/expedition'))[1].progress.tick,100);
-  assert.equal((await call(0,'/wilderness/sync'))[1].progress.tick,101);
+  assert.equal((await call(0,'/wilderness/sync',{action:'sync'}))[1].progress.tick,101);
   assert(!JSON.stringify((await call(0,'/expedition'))[1]).includes(privateTokens[0]));
   console.log('Wilderness gateway: account isolation, bounded input, idempotent durable sync, rollback/world rejection, local page policy');
  }finally{if(z)await z.close();if(db)db.close();await new Promise(r=>action.close(r));fs.rmSync(dir,{recursive:true,force:true});}
