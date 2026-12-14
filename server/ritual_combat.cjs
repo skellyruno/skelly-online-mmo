@@ -13,10 +13,12 @@ const PATHS={
 };
 const COMMON=[['pulse','Pulse',0,'attack',14],['mend','Mend',1,'heal',22],['ward','Ward',1,'ward',35],['focus','Focus',1,'bless',30],['hex','Hex',1,'curse',30]];
 const ARTS=Object.fromEntries([...COMMON,...Object.values(PATHS).flatMap(p=>p.arts)].map(([id,name,cost,kind,power])=>[id,{id,name,cost,kind,power}]));
-const STAGES=[{name:'The First Echo',enemy:'Hollow Initiate',hp:100,damage:14,xp:50},{name:'The Lantern Trial',enemy:'Veiled Sentinel',hp:155,damage:19,xp:80},{name:'The Ossuary Gate',enemy:'Keeper of the Threshold',hp:225,damage:24,xp:120}];
-const allowed=p=>[...COMMON.map(a=>a[0]),...PATHS[p.path].arts.filter((_,i)=>i<2||p.stage>=1).map(a=>a[0])];
+const STAGES=[{name:'The First Echo',enemy:'Hollow Initiate',hp:100,damage:14,xp:50},{name:'The Lantern Trial',enemy:'Veiled Sentinel',hp:155,damage:19,xp:80},{name:'The Ossuary Gate',enemy:'Keeper of the Threshold',hp:225,damage:24,xp:120},{name:'The Missing Folio',enemy:'Inkbound Revenant',hp:220,damage:22,xp:160},{name:'The Bell Below',enemy:'Buried Bellkeeper',hp:270,damage:25,xp:200},{name:'The Nameless Reliquary',enemy:'Nameless Reliquary Guardian',hp:320,damage:28,xp:260}];
+const ADVANCED={necromancy:['grave-host','Grave Host',3,'drain',70],celestial:['sun-crown','Crown of Dawn',3,'attack',74],abyssal:['void-serpent','Void Serpent',3,'attack',84],elemental:['storm-phoenix','Storm Phoenix',3,'attack',78],martial:['iron-colossus','Iron Colossus',3,'attack',72],illusion:['mirror-wraith','Mirror Wraith',3,'drain',62],resonance:['choir-of-echoes','Choir of Echoes',3,'attack',76]};
+for(const [id,name,cost,kind,power] of Object.values(ADVANCED))ARTS[id]={id,name,cost,kind,power};
+const allowed=p=>[...COMMON.map(a=>a[0]),...PATHS[p.path].arts.filter((_,i)=>i<2||p.stage>=1).map(a=>a[0]),...(p.academy?.graduated?[ADVANCED[p.path][0]]:[])];
 const fresh=(id,path)=>({id,path,stage:0,xp:0,deck:['pulse','mend','ward','focus',...PATHS[path].arts.slice(0,2).map(a=>a[0])],room:null,seq:0});
-function actor(p){return {id:p.id,path:p.path,name:p.academy?.name||'Returned '+(p.id+1),robe:p.academy?.robe||'ash',hp:120,maxHp:120,resonance:2,ward:0,bless:0,deck:[...p.deck],hand:p.deck.slice(0,4),draw:p.deck.slice(4),choice:null,casts:0};}
+function actor(p){return {id:p.id,path:p.path,name:p.academy?.name||'Returned '+(p.id+1),robe:p.academy?.robe||'ash',hp:p.stage>=3?220+(p.stage-3)*20:120,maxHp:p.stage>=3?220+(p.stage-3)*20:120,resonance:2,ward:0,bless:0,deck:[...p.deck],hand:p.deck.slice(0,4),draw:p.deck.slice(4),choice:null,casts:0};}
 function encounter(p,mode){
  const stage=p.stage,e=STAGES[stage];return {id:crypto.randomUUID(),mode,stage,status:mode==='duo'?'waiting':'active',round:1,players:[actor(p)],enemy:{name:e.enemy,hp:e.hp,maxHp:e.hp,curse:0},events:[],rewarded:false};
 }
@@ -29,16 +31,16 @@ function resolve(r){
   const idx=a.hand.indexOf(art.id);a.hand.splice(idx,1);a.draw.push(art.id);a.hand.push(a.draw.shift());
   const target=r.players.find(p=>p.id===choice.target)||a;
   if(art.kind==='heal'){
-   const n=Math.min(target.maxHp-target.hp,art.power);target.hp+=n;log.push({type:'heal',actor:a.id,target:target.id,art:art.name,amount:n});
+   const n=Math.min(target.maxHp-target.hp,art.power);target.hp+=n;log.push({type:'heal',actor:a.id,target:target.id,art:art.name,artId:art.id,amount:n});
   }else if(art.kind==='ward'||art.kind==='bless'){
-   target[art.kind]=Math.max(target[art.kind],art.power);log.push({type:art.kind,actor:a.id,target:target.id,art:art.name,amount:art.power});
+   target[art.kind]=Math.max(target[art.kind],art.power);log.push({type:art.kind,actor:a.id,target:target.id,art:art.name,artId:art.id,amount:art.power});
   }else if(art.kind==='curse'){
-   r.enemy.curse=Math.max(r.enemy.curse,art.power);log.push({type:'curse',actor:a.id,art:art.name,amount:art.power});
+   r.enemy.curse=Math.max(r.enemy.curse,art.power);log.push({type:'curse',actor:a.id,art:art.name,artId:art.id,amount:art.power});
   }else{
    const n=Math.floor(art.power*(100+a.bless+r.enemy.curse)/100);a.bless=0;r.enemy.curse=0;
    const hit=Math.min(r.enemy.hp,n);r.enemy.hp-=hit;
    if(art.kind==='drain')a.hp=Math.min(a.maxHp,a.hp+Math.floor(hit/2));
-   log.push({type:art.kind,actor:a.id,art:art.name,amount:hit});
+   log.push({type:art.kind,actor:a.id,art:art.name,artId:art.id,amount:hit});
   }
  }
  if(!r.enemy.hp)r.status='victory';
@@ -75,9 +77,10 @@ function init(db,town=null){
    let p=get(id);
    const reject=(status,error)=>{db.exec('ROLLBACK');return {status,error};};
    if(c.sequence!==(p?.seq||0)+1)return reject(409,'Refresh ritual state');
-   const at=site=>{const s=town?.view(id).town;return !!s&&!s.interior&&s.target===site;};
+   const at=site=>{const s=town?.view(id).town;return !!s&&(!s.interior||s.district)&&s.target===site;};
+   const atAcademy=()=>at('academy')||at('hall-registrar');
    if(c.action==='enroll'){
-    if(p||!at('academy')||typeof c.path!=='string'||!Object.hasOwn(PATHS,c.path)||!academy.appearance(c.name,c.robe))return reject(409,'Visit the academy and choose a valid name, path and robe');
+    if(p||!atAcademy()||typeof c.path!=='string'||!Object.hasOwn(PATHS,c.path)||!academy.appearance(c.name,c.robe))return reject(409,'Visit the academy and choose a valid name, path and robe');
     p=fresh(id,c.path);p.academy={name:c.name,robe:c.robe,lesson:0,graduated:false};
    }else if(c.action==='create'){
     if(p||typeof c.path!=='string'||!Object.hasOwn(PATHS,c.path))return reject(409,'Invalid or already chosen path');
@@ -86,23 +89,23 @@ function init(db,town=null){
     if(!p)return reject(409,'Choose a cultivation path first');
     const r=p.room?room(p.room):null;
     if(c.action==='adopt'){
-     if(r||p.academy||!at('academy')||!academy.appearance(c.name,c.robe))return reject(409,'Visit the academy outside combat');
+     if(r||p.academy||!atAcademy()||!academy.appearance(c.name,c.robe))return reject(409,'Visit the academy outside combat');
      p.academy={name:c.name,robe:c.robe,lesson:0,graduated:false};
     }else if(c.action==='lesson'){
-     if(r||!p.academy||p.academy.lesson>=2||!at(p.academy.lesson===0?'path-master':'art-archive'))return reject(409,'Visit the next academy landmark');
+     if(r||!p.academy||p.academy.lesson>=2||!(p.academy.lesson===0?(at('path-master')||at('master-'+p.path)):(at('art-archive')||at('archive-librarian'))))return reject(409,'Visit the next academy landmark');
      p.academy.lesson++;
     }else if(c.action==='graduate'){
-     if(r||!p.academy||p.academy.lesson!==2||p.academy.graduated||p.stage!==STAGES.length||!at('academy'))return reject(409,'Complete all lessons and trials, then return to the academy');
+     if(r||!p.academy||p.academy.lesson!==2||p.academy.graduated||p.stage!==3||!atAcademy())return reject(409,'Complete all lessons and trials, then return to the academy');
      p.academy.graduated=true;
     }else if(c.action==='deck'){
      if(r||!Array.isArray(c.deck)||c.deck.length!==6||new Set(c.deck).size!==6||!c.deck.every(a=>typeof a==='string'&&allowed(p).includes(a))||!c.deck.includes('pulse'))return reject(409,'Choose six distinct unlocked arts including Pulse, outside combat');
      p.deck=[...c.deck];
     }else if(c.action==='start'){
-     if(r||p.stage>=STAGES.length||!['solo','duo'].includes(c.mode)||(p.academy&&(p.academy.lesson!==2||!at(academy.GATES[p.stage]))))return reject(409,'Cannot enter this trial');
+     if(r||p.stage>=STAGES.length||p.stage>=3&&!p.academy?.graduated||!['solo','duo'].includes(c.mode)||(p.academy&&(p.academy.lesson!==2||!at(academy.GATES[p.stage]))))return reject(409,'Cannot enter this trial');
      const n=encounter(p,c.mode);p.room=n.id;save(n);
     }else if(c.action==='join'){
      const n=typeof c.room==='string'&&c.room.length===36?room(c.room):null;
-     if(r||!n||n.status!=='waiting'||n.players.length!==1||n.players[0].id===id||n.stage!==p.stage||(p.academy&&(p.academy.lesson!==2||!at(academy.GATES[p.stage]))))return reject(409,'Trial invitation unavailable');
+     if(r||!n||n.status!=='waiting'||n.players.length!==1||n.players[0].id===id||n.stage!==p.stage||p.stage>=3&&!p.academy?.graduated||(p.academy&&(p.academy.lesson!==2||!at(academy.GATES[p.stage]))))return reject(409,'Trial invitation unavailable');
      n.players.push(actor(p));n.enemy.hp=n.enemy.maxHp=Math.floor(n.enemy.maxHp*1.7);n.status='active';p.room=n.id;save(n);
     }else if(c.action==='cast'){
      const a=r?.players.find(a=>a.id===id),art=typeof c.art==='string'&&Object.hasOwn(ARTS,c.art)?ARTS[c.art]:null;

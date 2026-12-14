@@ -8,7 +8,7 @@ const SITES=[
  {id:'lantern-trial',name:'Lantern Trial Gate',role:'trial',x:13.7,z:3,dialog:'Enter the sentinel chamber after the First Echo.'},
  {id:'ossuary-gate',name:'Ossuary Gate',role:'trial',x:11,z:1.25,dialog:'Enter the keeper’s chamber after the Lantern Trial.'}
 ];
-const GATES=['first-echo','lantern-trial','ossuary-gate'];
+const GATES=['first-echo','lantern-trial','ossuary-gate','sealed-folio','bell-gate','nameless-gate'];
 const ROBES=['ash','crimson','verdant'];
 const MASTERS={necromancy:'Every bone remembers. Take only what the dead can return.',celestial:'Restore what is wounded before invoking judgment.',abyssal:'Power without restraint consumes its bearer.',elemental:'Observe the cycle: every force has a counterforce.',martial:'Discipline begins with the smallest movement.',illusion:'A clear mind distinguishes shadows from truth.',resonance:'Listen for the space between notes. Harmony is strength.'};
 function decorate(s){
@@ -22,7 +22,8 @@ function appearance(name,robe){
 function objective(p){
  if(!p?.academy)return null;
  const a=p.academy;
- if(a.graduated)return {site:'academy',text:'Academy graduate. Explore the settlement and wilderness.'};
+ if(a.graduated&&p.stage>=6)return {site:'academy',text:'The buried bells are silent. The first Skellyville story arc is complete.'};
+ if(a.graduated&&p.stage>=3){const names=['Enter the Archive library and investigate the Sealed Folio.','Descend through the Ossuary Gate and find the Bell Below.','Find the Nameless Reliquary deep in the catacombs.'];return {site:GATES[p.stage],text:names[p.stage-3]};}
  if(a.lesson===0)return {site:'path-master',text:'Meet the Keeper of the Seven Paths.'};
  if(a.lesson===1)return {site:'art-archive',text:'Study your art collection at the Archive of Echoes.'};
  if(p.stage<3)return {site:GATES[p.stage],text:'Travel to '+SITES.find(n=>n.id===GATES[p.stage]).name+'.'};
