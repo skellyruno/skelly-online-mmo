@@ -3,7 +3,7 @@
 // Every accepted batch is durable before clients see its result. Never accept client time/HP/XP.
 const http=require('node:http'),fs=require('node:fs'),crypto=require('node:crypto');
 const {DatabaseSync}=require('node:sqlite');
-const profile=require('./profile.cjs');
+const profile=require('./profile.cjs'), settlement=require('./settlement.cjs'), social=require('./social.cjs');
 const MAX_TICKS=10000, MAX_BODY=512, VERSION=2;
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const token=()=>crypto.randomBytes(32).toString('base64url');
@@ -30,6 +30,7 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true}){
   db=new DatabaseSync(canonical);db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=3000; PRAGMA foreign_keys=ON;');
   if(db.prepare('SELECT count(*) AS n FROM players').get().n!==2)throw Error('Provision two players before starting.');
   profile.init(db);
+  const town=settlement.init(db), community=social.init(db,town);
   const bytes=fs.readFileSync(wasmPath), signature=VERSION+':'+hash(bytes);
   db.prepare('INSERT OR IGNORE INTO meta VALUES (?,?)').run('rules',signature);
   if(db.prepare('SELECT v FROM meta WHERE k=?').get('rules').v!==signature)throw Error('Rules changed: explicit save migration required.');
@@ -69,12 +70,16 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true}){
       const m=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization||'');
       const player=m&&db.prepare('SELECT id FROM players WHERE token_hash=?').get(hash(m[1]));
       if(!player)return fail(res,401,'unauthorized');const id=player.id;
+      if(req.method==='GET'&&req.url==='/social')return send(res,200,community.view(id));
+      if(req.method==='GET'&&req.url==='/settlement')return send(res,200,town.view(id));
       if(req.method==='GET'&&req.url==='/state')return send(res,200,snapshot(id));
-      if(req.method!=='POST'||!['/action','/profile'].includes(req.url))return fail(res,404,'unknown route');
+      if(req.method!=='POST'||!['/action','/profile','/settlement','/social'].includes(req.url))return fail(res,404,'unknown route');
       if(req.headers['content-type']!=='application/json')return fail(res,415,'JSON required');
       let size=0,buf=[];for await(const chunk of req){size+=chunk.length;if(size>MAX_BODY){fail(res,413,'body too large');return;}buf.push(chunk);}
       if(closing||halted)return fail(res,503,'zone unavailable');
       let cmd;try{cmd=JSON.parse(Buffer.concat(buf).toString('utf8'));}catch{return fail(res,400,'invalid JSON');}
+      if(req.url==='/social'){const {status,...result}=community.command(id,cmd);return send(res,status,result);}
+      if(req.url==='/settlement'){const {status,...result}=town.command(id,cmd);return send(res,status,result);}
       if(req.url==='/profile'){
         if(!cmd||Object.keys(cmd).sort().join(',')!=='action,item'||!['craft','equip'].includes(cmd.action)||typeof cmd.item!=='string'||cmd.item.length>64)return fail(res,400,'invalid profile command');
         const result=profile.mutate(db,id,cmd,e.zone_state(id,4),e.zone_state(id,5),!!e.zone_info(8));

@@ -1,6 +1,7 @@
 #include "CultivationRealms.h"
 #include <stdexcept>
 #include <iostream>
+#include <string>
 
 int main() {
   using namespace skelly;

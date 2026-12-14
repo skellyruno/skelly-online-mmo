@@ -55,6 +55,7 @@ jobs:
       - run: node tests/settlement_tests.cjs
       - run: node tests/settlement_checkpoint_tests.cjs
       - run: node tests/settlement_expansion_tests.cjs
+      - run: node tests/workshop_tests.cjs
       - run: python3 web/build.py build-awakening.html
       - run: python3 web/build_expedition.py build-expedition.html --wasm build-expedition.wasm
       - run: python3 tests/test_offline_package.py build-expedition.html
@@ -62,6 +63,8 @@ jobs:
       - run: cmake -S . -B build/view -DCMAKE_BUILD_TYPE=Release && cmake --build build/view --target action_zone --parallel 2
       - run: python3 tests/test_resonant_parity.py build/view/libaction_zone.so build-expedition.wasm
       - run: python3 server/build.py build/zone.wasm
+      - run: node server/test_settlement.cjs build/zone.wasm
+      - run: node server/test_social.cjs build/zone.wasm
       - run: node server/test_zone.cjs build/zone.wasm
       - run: node server/test_cluster.cjs build/zone.wasm
       - run: node server/test_journal.cjs build/zone.wasm

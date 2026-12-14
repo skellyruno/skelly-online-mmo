@@ -13,12 +13,21 @@ function createSettlement(){
   // Local reconstruction sequence, adapted from R20 project recipes. No online faction entitlements.
   const projectsCatalog=[{id:'watchtower',name:'Moonlit watchtower',cost:{timber:6,stone:8,echo:2}},{id:'spire',name:'Resonance spire',cost:{timber:4,stone:10,echo:8}},{id:'hall',name:'Sanctuary hall',cost:{timber:12,stone:14,echo:10}}];
   let projects={watchtower:false,spire:false,hall:false};
+  // An owned workshop is a separate walkable region, never a fake exterior portal.
+  const roomWidth=9,roomHeight=9,roomSpawn=[4,6.2],roomSites=[
+    {id:'door',name:'Workshop door',role:'exit',x:4,z:7,dialog:'Return to Lantern Square.'},
+    {id:'hearth',name:'Lantern alcove',role:'furniture',x:2,z:3,dialog:'Install a lantern rack for 2 timber.'},
+    {id:'altar',name:'Resonance alcove',role:'furniture',x:6,z:3,dialog:'Install a resonance shrine for 2 Echo shards.'},
+    {id:'bench',name:'Personal workbench',role:'craft',x:4,z:3,dialog:'Forge your beacon parts here.'}];
+  const roomTiles=Array.from({length:81},(_,i)=>{const a=i%9,b=Math.floor(i/9);return +(a>0&&a<8&&b>0&&b<8&&!(b===2&&[2,4,6].includes(a)));});
+  let interior=false,furnishings={hearth:false,altar:false};
+  const activeSites=()=>interior?roomSites:sites;
   const recipes=[{key:'frame',name:'Beacon frame',cost:{timber:2,stone:2},duration:60},{key:'core',name:'Resonant core',cost:{echo:2,stone:1},duration:90}];
   const offers=[{itemKey:'sellTimber',cost:{timber:1},reward:{marks:3},name:'Sell timber · +3 marks'},{itemKey:'buyStone',cost:{marks:2},reward:{stone:1},name:'Buy stone · 2 marks'}];
   let x=spawn[0],z=spawn[1],ticks=0,seq=0,lit=false,quest=false,house=false,skills={gathering:0,smithing:0},message='Find the Lantern Keeper.',items={timber:0,stone:0,echo:0,marks:0,frame:0,core:0},jobs=[],cooldowns={wood:0,stone:0,echo:0};
   const near=s=>Math.hypot(x-s.x,z-s.z)<=1.25;
-  function target(){return sites.filter(near).sort((a,b)=>Math.hypot(x-a.x,z-a.z)-Math.hypot(x-b.x,z-b.z))[0]||null;}
-  function clear(a,b){if(sites.some(n=>['guide','merchant','craft','build'].includes(n.role)&&Math.hypot(a-n.x,b-n.z)<(n.role==='build'?.55:.48)))return false;return [-.18,.18].every(dx=>[-.18,.18].every(dz=>{let ix=Math.round(a+dx),iz=Math.round(b+dz);return ix>=0&&iz>=0&&ix<width&&iz<height&&tiles[iz*width+ix];}));}
+  function target(){return activeSites().filter(near).sort((a,b)=>Math.hypot(x-a.x,z-a.z)-Math.hypot(x-b.x,z-b.z))[0]||null;}
+  function clear(a,b,inside=interior){const w=inside?roomWidth:width,h=inside?roomHeight:height,map=inside?roomTiles:tiles,ns=inside?roomSites:sites;if(ns.some(n=>['guide','merchant','craft','build'].includes(n.role)&&Math.hypot(a-n.x,b-n.z)<(n.role==='build'?.55:.48)))return false;return [-.18,.18].every(dx=>[-.18,.18].every(dz=>{let ix=Math.round(a+dx),iz=Math.round(b+dz);return ix>=0&&iz>=0&&ix<w&&iz<h&&map[iz*w+ix];}));}
   const has=cost=>Object.entries(cost).every(([k,n])=>items[k]>=n);
   function transact(cost,reward){if(!has(cost)||Object.entries(reward).some(([k,n])=>items[k]-(cost[k]||0)+n>99))return false;for(const [k,n] of Object.entries(cost))items[k]-=n;for(const [k,n] of Object.entries(reward))items[k]+=n;return true;}
   // Adapted oldest-queued selection and state transition from BitCraft's passive craft state.
@@ -28,6 +37,9 @@ function createSettlement(){
   function exchangeEntry(key){if(typeof key!=='string')return null;const result=Object.create(null);for(const entry of offers){if(key!==entry.itemKey)continue;result[entry.itemKey]=entry;}return result[key]||null;}
   function action(op,key=''){
     const s=target();if(!s){message='Move closer to a town landmark.';return false;}
+    if(op==='enter'&&s.role==='housing'&&house&&!interior){interior=true;[x,z]=roomSpawn;message='Your own workshop. Make it yours.';return true;}
+    if(op==='exit'&&s.role==='exit'&&interior){interior=false;x=4;z=13.2;message='Returned to Lantern Square.';return true;}
+    if(op==='furnish'&&interior&&s.role==='furniture'&&key===s.id){if(furnishings[key]){message='Already installed.';return false;}if(!transact(key==='hearth'?{timber:2}:{echo:2},{})){message='Missing materials.';return false;}furnishings[key]=true;message=s.name+' completed.';return true;}
     if(op==='interact'){
       if(s.role==='guide'){quest=true;message=s.dialog;return true;}
       if(s.role==='resource'){if(cooldowns[s.id]>ticks){message='Recovering · '+Math.ceil((cooldowns[s.id]-ticks)/20)+'s';return false;}if(!transact({}, {[s.item]:2})){message='Satchel full.';return false;}cooldowns[s.id]=ticks+Math.max(60,100-5*Math.floor(skills.gathering/10));skills.gathering=Math.min(1000,skills.gathering+2);message='Gathered 2 '+s.item+'.';return true;}
@@ -46,18 +58,20 @@ function createSettlement(){
   // Local-only portable checkpoint. Do not treat any imported state as a server entitlement.
   const fields=(obj,keys)=>obj&&typeof obj==='object'&&!Array.isArray(obj)&&Object.keys(obj).length===keys.length&&keys.every(k=>Object.hasOwn(obj,k));
   const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
-  function checkpoint(){return {version:2,x,z,ticks,seq,lit,quest,house,projects:{...projects},skills:{...skills},items:{...items},cooldowns:{...cooldowns},jobs:jobs.map(j=>({id:j.id,key:j.key,timestamp:j.timestamp,status:j.status,finish:j.finish}))};}
+  function checkpoint(){const extended=interior||Object.values(furnishings).some(Boolean);return {version:extended?3:2,x,z,ticks,seq,lit,quest,house,projects:{...projects},skills:{...skills},items:{...items},cooldowns:{...cooldowns},jobs:jobs.map(j=>({id:j.id,key:j.key,timestamp:j.timestamp,status:j.status,finish:j.finish})),...(extended?{interior,furnishings:{...furnishings}}:{})};}
   function restore(v){
     const keys=['version','x','z','ticks','seq','lit','quest','house','skills','items','cooldowns','jobs'];
-    if(!v||![1,2].includes(v.version)||!fields(v,v.version===1?keys:[...keys,'projects'])||!Number.isFinite(v.x)||!Number.isFinite(v.z)||!clear(v.x,v.z)||!integer(v.ticks,0,2147483000)||!integer(v.seq,0,v.ticks+4)||!['lit','quest','house'].every(k=>typeof v[k]==='boolean')||v.lit&&!v.quest||v.house&&!v.lit)return false;
+    if(!v||![1,2,3].includes(v.version)||!fields(v,v.version===1?keys:v.version===2?[...keys,'projects']:[...keys,'projects','interior','furnishings'])||!Number.isFinite(v.x)||!Number.isFinite(v.z)||!clear(v.x,v.z,v.version===3&&v.interior===true)||!integer(v.ticks,0,2147483000)||!integer(v.seq,0,v.ticks+4)||!['lit','quest','house'].every(k=>typeof v[k]==='boolean')||v.lit&&!v.quest||v.house&&!v.lit)return false;
+    const nextInterior=v.version===3?v.interior:false,nextFurniture=v.version===3?v.furnishings:{hearth:false,altar:false};
+    if(typeof nextInterior!=='boolean'||!fields(nextFurniture,['hearth','altar'])||!Object.values(nextFurniture).every(b=>typeof b==='boolean')||(!v.house&&(nextInterior||Object.values(nextFurniture).some(Boolean))))return false;
     const nextProjects=v.version===1?{watchtower:false,spire:false,hall:false}:v.projects;
     if(!fields(nextProjects,Object.keys(projects))||!Object.values(nextProjects).every(b=>typeof b==='boolean')||nextProjects.watchtower&&!v.house||nextProjects.spire&&!nextProjects.watchtower||nextProjects.hall&&!nextProjects.spire)return false;
     if(!fields(v.items,Object.keys(items))||!Object.values(v.items).every(n=>integer(n,0,99))||!fields(v.skills,Object.keys(skills))||!Object.values(v.skills).every(n=>integer(n,0,1000))||!fields(v.cooldowns,Object.keys(cooldowns))||!Object.values(v.cooldowns).every(n=>integer(n,0,v.ticks+100)))return false;
     if(!Array.isArray(v.jobs)||v.jobs.length>4)return false;let loaded=[],ids=new Set();
     for(const j of v.jobs){if(!fields(j,['id','key','timestamp','status','finish'])||!integer(j.id,1,v.seq)||ids.has(j.id)||!integer(j.timestamp,0,v.ticks)||!['queued','processing','ready'].includes(j.status))return false;const r=recipes.find(r=>r.key===j.key);if(!r||!integer(j.finish,0,v.ticks+r.duration)||j.status==='queued'&&j.finish!==0||j.status==='processing'&&j.finish<=v.ticks||j.status==='ready'&&(j.finish<=j.timestamp||j.finish>v.ticks))return false;ids.add(j.id);loaded.push({...r,...j});}
     if(loaded.filter(j=>j.status==='processing').length>1||loaded.some(j=>j.status==='queued')&&!loaded.some(j=>j.status==='processing'))return false;
-    ({x,z,ticks,seq,lit,quest,house}=v);projects={...nextProjects};skills={...v.skills};items={...v.items};cooldowns={...v.cooldowns};jobs=loaded;message='Local checkpoint restored.';return true;
+    ({x,z,ticks,seq,lit,quest,house}=v);interior=nextInterior;furnishings={...nextFurniture};projects={...nextProjects};skills={...v.skills};items={...v.items};cooldowns={...v.cooldowns};jobs=loaded;message='Local checkpoint restored.';return true;
   }
-  return {step,action,checkpoint,restore,canLeave:()=>target()?.role==='gate',snapshot:()=>({width,height,spawn:[...spawn],tiles:[...tiles],buildings:buildings.map(b=>({...b})),sites:sites.map(s=>({...s,...(s.role==='project'?{name:projects[s.id]?projectsCatalog.find(p=>p.id===s.id).name:s.name,dialog:projects[s.id]?'Restored. The settlement is growing.':'Rebuild after the preceding project. Requires '+Object.entries(projectsCatalog.find(p=>p.id===s.id).cost).map(([k,n])=>n+' '+k).join(', ')+'.'}:{}),...(s.id==='house'&&house?{name:'Restored workshop',dialog:'Your workshop is restored. The lanterns are burning again.'}:{}),available:!cooldowns[s.id]||cooldowns[s.id]<=ticks})),x,z,ticks,lit,quest,house,projects:{...projects},projectsCatalog:projectsCatalog.map(p=>({...p,cost:{...p.cost}})),skills:{...skills},items:{...items},jobs:jobs.map(j=>({...j,cost:{...j.cost}})),target:target()?.id||'',message,recipes:recipes.map(r=>({...r,cost:{...r.cost}})),offers:offers.map(o=>({...o,cost:{...o.cost},reward:{...o.reward}}))})};
+  return {step,action,checkpoint,restore,canLeave:()=>target()?.role==='gate',snapshot:()=>({width:interior?roomWidth:width,height:interior?roomHeight:height,spawn:[...(interior?roomSpawn:spawn)],tiles:[...(interior?roomTiles:tiles)],buildings:interior?[]:buildings.map(b=>({...b})),interior,furnishings:{...furnishings},sites:activeSites().map(s=>({...s,...(s.role==='project'?{name:projects[s.id]?projectsCatalog.find(p=>p.id===s.id).name:s.name,dialog:projects[s.id]?'Restored. The settlement is growing.':'Rebuild after the preceding project. Requires '+Object.entries(projectsCatalog.find(p=>p.id===s.id).cost).map(([k,n])=>n+' '+k).join(', ')+'.'}:{}),...(s.id==='house'&&house?{name:'Restored workshop',dialog:'Your workshop is restored. The lanterns are burning again.'}:{}),available:!cooldowns[s.id]||cooldowns[s.id]<=ticks})),x,z,ticks,lit,quest,house,projects:{...projects},projectsCatalog:projectsCatalog.map(p=>({...p,cost:{...p.cost}})),skills:{...skills},items:{...items},jobs:jobs.map(j=>({...j,cost:{...j.cost}})),target:target()?.id||'',message,recipes:recipes.map(r=>({...r,cost:{...r.cost}})),offers:offers.map(o=>({...o,cost:{...o.cost},reward:{...o.reward}}))})};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={createSettlement};

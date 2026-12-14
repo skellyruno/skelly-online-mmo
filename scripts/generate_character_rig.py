@@ -3,6 +3,7 @@ Import/retargeting in Unreal is a separate validation gate. Not a production cha
 """
 import argparse, json, math, pathlib, struct
 from generate_geometry import Mesh, hood, mantle
+from material_textures import material_maps
 
 BONES=[('Root',-1,(0,0,0)),('Pelvis',0,(0,.82,0)),('Spine',1,(0,.19,0)),('Chest',2,(0,.27,0)),('Head',3,(0,.28,0))]
 for sign,side in [(-1,'L'),(1,'R')]:
@@ -41,7 +42,12 @@ def generate(path):
     primitives=[]
     for material,vs in enumerate(parts):
         count=len(vs);pos=[x for p,n,j in vs for x in p];norm=[x for p,n,j in vs for x in n];joints=[x for p,n,j in vs for x in (j,0,0,0)];weights=[x for _ in vs for x in (1.,0.,0.,0.)]
-        primitives.append({'attributes':{'POSITION':add(pos,'f','VEC3',count,5126,34962,True),'NORMAL':add(norm,'f','VEC3',count,5126,34962),'JOINTS_0':add(joints,'H','VEC4',count,5123,34962),'WEIGHTS_0':add(weights,'f','VEC4',count,5126,34962)},'material':material,'mode':4})
+        # Dominant-axis mapping per face; preserves surface scale in metres.
+        uv=[]
+        for p,n,j in vs:
+            axis=max(range(3),key=lambda i:abs(n[i]));a,b=[i for i in range(3) if i!=axis]
+            uv.extend((p[a]*5,p[b]*5))
+        primitives.append({'attributes':{'TEXCOORD_0':add(uv,'f','VEC2',count,5126,34962),'POSITION':add(pos,'f','VEC3',count,5126,34962,True),'NORMAL':add(norm,'f','VEC3',count,5126,34962),'JOINTS_0':add(joints,'H','VEC4',count,5123,34962),'WEIGHTS_0':add(weights,'f','VEC4',count,5126,34962)},'material':material,'mode':4})
     ibm=[]
     for x,y,z in world:ibm.extend([1,0,0,0,0,1,0,0,0,0,1,0,-x,-y,-z,1])
     inv=add(ibm,'f','MAT4',len(BONES),5126)
@@ -65,8 +71,18 @@ def generate(path):
     clip('Dodge',.55,[(1,X,[0,.32,.46,.25,0]),(3,Z,[0,.17,.35,.14,0]),(8,X,[0,-.4,-.6,-.25,0]),(14,X,[0,.4,.6,.25,0])])
     clip('Hit',.42,[(2,X,[0,-.28,-.17,-.05,0]),(4,X,[0,-.18,-.1,0,0])])
     mats=[{'name':name,'pbrMetallicRoughness':{'baseColorFactor':color,'metallicFactor':metal,'roughnessFactor':rough}} for name,color,metal,rough in [('Obsidian cloth',[.035,.048,.049,1],0,.95),('Aged bone',[.62,.57,.43,1],0,.83),('Weathered metal',[.23,.26,.24,1],.55,.58)]]
+    # Embed glTF PBR color/normal/ORM maps; no external textures or network access.
+    images=[];textures=[]
+    for i,kind in enumerate(('cloth','bone','metal')):
+        for role,data in material_maps(kind).items():
+            while len(buf)%4:buf.append(0)
+            views.append({'buffer':0,'byteOffset':len(buf),'byteLength':len(data)});buf.extend(data)
+            images.append({'name':kind+'_'+role,'mimeType':'image/png','bufferView':len(views)-1})
+            textures.append({'source':len(images)-1,'sampler':0})
+        mats[i]['pbrMetallicRoughness'].update({'baseColorFactor':[1,1,1,1],'baseColorTexture':{'index':3*i},'metallicRoughnessTexture':{'index':3*i+1},'metallicFactor':1 if kind=='metal' else 0,'roughnessFactor':1})
+        mats[i]['occlusionTexture']={'index':3*i+1,'strength':.7};mats[i]['normalTexture']={'index':3*i+2,'scale':.45}
     while len(buf)%4:buf.append(0)
-    doc={'asset':{'version':'2.0','generator':'Skelly Online R9 original rig candidate'},'scene':0,'scenes':[{'nodes':[0,meshnode]}],'nodes':nodes,'meshes':[{'primitives':primitives}],'materials':mats,'skins':[{'inverseBindMatrices':inv,'skeleton':0,'joints':list(range(len(BONES)))}],'animations':animations,'buffers':[{'byteLength':len(buf)}],'bufferViews':views,'accessors':access}
+    doc={'images':images,'textures':textures,'samplers':[{'wrapS':10497,'wrapT':10497,'magFilter':9729,'minFilter':9987}],'asset':{'version':'2.0','generator':'Skelly Online R22 textured rig candidate'},'scene':0,'scenes':[{'nodes':[0,meshnode]}],'nodes':nodes,'meshes':[{'primitives':primitives}],'materials':mats,'skins':[{'inverseBindMatrices':inv,'skeleton':0,'joints':list(range(len(BONES)))}],'animations':animations,'buffers':[{'byteLength':len(buf)}],'bufferViews':views,'accessors':access}
     js=json.dumps(doc,separators=(',',':')).encode();js+=b' '*((-len(js))%4)
     path.write_bytes(struct.pack('<4sII',b'glTF',2,12+8+len(js)+8+len(buf))+struct.pack('<I4s',len(js),b'JSON')+js+struct.pack('<I4s',len(buf),b'BIN\0')+buf)
     return path
