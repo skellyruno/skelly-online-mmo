@@ -67,6 +67,7 @@ jobs:
       - run: node server/test_settlement.cjs build/zone.wasm
       - run: node server/test_social.cjs build/zone.wasm
       - run: node server/test_chat.cjs build/zone.wasm
+      - run: node server/test_reports.cjs build/zone.wasm
       - run: node server/test_community.cjs build/zone.wasm build-expedition.html
       - run: node --check server/start_local.cjs
       - run: node server/test_zone.cjs build/zone.wasm
