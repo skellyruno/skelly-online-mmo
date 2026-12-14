@@ -91,6 +91,7 @@ jobs:
       - run: node server/test_wilderness_gateway.cjs build/zone.wasm
       - run: node server/test_wilderness_economy.cjs
       - run: node server/test_ritual_combat.cjs
+      - run: node server/test_ritual_http.cjs build/zone.wasm
       - run: node server/test_settlement.cjs build/zone.wasm
       - run: node server/test_social.cjs build/zone.wasm
       - run: node server/test_chat.cjs build/zone.wasm

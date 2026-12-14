@@ -61,8 +61,8 @@ function installOnlineTown(api,transport=null){
  async function heartbeat(){if(!active||socialBusy||pollBusy||busy)return;const g=generation,rev=revision;pollBusy=true;try{if(!connected)await syncTown(g);if(g!==generation)return;const v=await request('/social');if(g!==generation||rev!==revision||socialBusy||busy||v.sequence<social.sequence)return;if(!validSocial(v))throw Error('Invalid social response');social=v;const recovered=!connected;connected=true;if(recovered)error='Connection restored · previous commands were not replayed';api.present();}catch(e){if(g===generation&&rev===revision){if(e.status===401){disconnect();status('Session expired · reconnect with your access token');return;}connected=false;error='Connection lost · resynchronizing';api.present();}}finally{if(g===generation){pollBusy=false;refresh();}}}
  async function command(op,key,dx=0,dz=0){if(!active||!connected||busy||socialBusy||economyBusy)return false;const g=generation;++revision;busy=true;try{const v=await request('/settlement',{sequence:town.sequence+1,op,...(op==='step'?{dx,dz}:['craft','claim','trade','furnish'].includes(op)?{key}:{})});if(g!==generation)return false;if(!validTown(v)||v.self!==town.self)throw Error('Invalid settlement response');town=v;error=v.applied?'':'Action unavailable here';api.present();return !!v.applied;}catch(e){if(g===generation){if(e.status!==429){connected=false;error='Action result uncertain · resynchronizing (not replayed)';api.present();}}return false;}finally{if(g===generation){busy=false;refresh();}}}
  async function socialCommand(op,key,extra={}){if(!active||!connected||socialBusy||busy||performance.now()<socialCooldown)return;const g=generation;++revision;socialBusy=true;refresh();try{const v=await request('/social',{sequence:social.sequence+1,op,...(key===undefined?{}:{key}),...extra});if(g!==generation)return;if(!validSocial(v))throw Error('Invalid social response');social=v;if(op==='contribute')await syncTown(g);if(g!==generation)return;error=v.applied?'':'Social action unavailable';api.present();return !!v.applied;}catch(e){if(g===generation){if(e.status!==429){connected=false;error='Social result uncertain · resynchronizing';api.present();}else error='Please wait briefly before sending another signal.';}}finally{if(g===generation){socialBusy=false;const delay=op==='chat'?850:300;socialCooldown=performance.now()+delay;clearTimeout(cooldownTimer);cooldownTimer=setTimeout(refresh,delay+10);refresh();}}}
- async function login(token){if(active||busy||!api.ready())return;token=token.trim();if(!/^[A-Za-z0-9_-]{43}$/.test(token)){status('Enter a provisioned 43-character access token.');return;}busy=true;const g=++generation;try{const v=await request('/settlement',null,token);if(g!==generation)return;if(!validTown(v))throw Error('Invalid settlement response');town=v;const s=await request('/social',null,token);if(g!==generation)return;if(!validSocial(s))throw Error('Invalid social response');secret=token;social=s;active=connected=true;restore=api.activate(adapter);if(!restore){active=connected=false;secret='';throw Error('Return to the expedition sanctuary before connecting.');}poll=setInterval(heartbeat,1000);error='';panel.close();api.present();}catch(e){if(g===generation){active=connected=false;secret='';error=e.status===401?'Access token rejected.':e.message;}}finally{if(g===generation){busy=false;refresh();}}}
- function disconnect(){if(!active)return;closeWilderness(false);ritualState=null;ritualBusy=false;ritualNotice='';returning=false;wildernessEconomy=null;economyBusy=false;economyNotice='';++generation;clearInterval(poll);clearTimeout(cooldownTimer);socialCooldown=0;poll=null;active=connected=busy=socialBusy=pollBusy=false;secret='';social=null;expedition=null;expeditionBusy=false;expeditionNotice='';if(chatPanel.open)chatPanel.close();draft.value='';reportReceipt=null;reportBox.hidden=true;reportNotice='';chatLog.replaceChildren();chatKey='';const old=restore;restore=null;old?.();town=null;error='Disconnected. Offline progress was not changed.';api.clear();refresh();}
+ async function login(token){if(active||busy||!api.ready())return;token=token.trim();if(!/^[A-Za-z0-9_-]{43}$/.test(token)){status('Enter a provisioned 43-character access token.');return;}busy=true;const g=++generation;try{const v=await request('/settlement',null,token);if(g!==generation)return;if(!validTown(v))throw Error('Invalid settlement response');town=v;const s=await request('/social',null,token);if(g!==generation)return;if(!validSocial(s))throw Error('Invalid social response');secret=token;social=s;active=connected=true;restore=api.activate(adapter);if(!restore){active=connected=false;secret='';throw Error('Return to the expedition sanctuary before connecting.');}poll=setInterval(()=>{heartbeat();pollRitual();},1000);error='';panel.close();api.present();}catch(e){if(g===generation){active=connected=false;secret='';error=e.status===401?'Access token rejected.':e.message;}}finally{if(g===generation){busy=false;refresh();}}}
+ function disconnect(){if(!active)return;closeWilderness(false);ritualState=null;ritualBusy=false;ritualPolling=false;ritualNotice='';returning=false;wildernessEconomy=null;economyBusy=false;economyNotice='';++generation;clearInterval(poll);clearTimeout(cooldownTimer);socialCooldown=0;poll=null;active=connected=busy=socialBusy=pollBusy=false;secret='';social=null;expedition=null;expeditionBusy=false;expeditionNotice='';if(chatPanel.open)chatPanel.close();draft.value='';reportReceipt=null;reportBox.hidden=true;reportNotice='';chatLog.replaceChildren();chatKey='';const old=restore;restore=null;old?.();town=null;error='Disconnected. Offline progress was not changed.';api.clear();refresh();}
  function line(k,v){const r=el('div',undefined,'journal-line');r.append(el('span',k),el('span',String(v)));contents.append(r);}
  function button(label,fn,disabled=false){const b=el('button',label,'town-command');b.disabled=disabled;b.onclick=fn;contents.append(b);return b;}
  function refresh(){const ss=active?currentSocial():null,clock=ss?.world,clockText=clock?`${String(Math.floor(clock.minute/60)).padStart(2,'0')}:${String(clock.minute%60).padStart(2,'0')} · ${clock.phase}`:'';badge.textContent=active?`${connected?'ONLINE · Returned '+(town.self+1):'RECONNECTING'}${clockText?' · '+clockText:''}${ss?.presence.length?' · 1 nearby':''}`:'Offline preview';badge.dataset.connected=String(active&&connected);launch.textContent=active?'Community':'Online';if(active&&error)$('townStatus').textContent=error;
@@ -130,12 +130,31 @@ function installOnlineTown(api,transport=null){
   }
   if(economyNotice)contents.append(el('p',economyNotice,'journal-note'));
  }
- let ritualState=null,ritualBusy=false,ritualNotice='';
+ let ritualState=null,ritualBusy=false,ritualNotice='',ritualPolling=false;
  async function ritualRequest(action,extra={}){
-  if(!active||!connected||ritualBusy)return;const g=generation;ritualBusy=true;ritualNotice='';renderKey='';refresh();
+  if(!active||!connected||ritualBusy||ritualPolling)return;const g=generation;ritualBusy=true;ritualNotice='';renderKey='';refresh();
   try{const v=await request('/ritual',action?{action,sequence:(ritualState?.character?.seq||0)+1,...extra}:null);if(g!==generation||v.self!==town.self)return;ritualState=v.ritual;}
   catch(e){if(g===generation){ritualNotice=e.message||'Ritual unavailable';ritualState=null;}}
   finally{if(g===generation){ritualBusy=false;renderKey='';refresh();}}
+ }
+ async function pollRitual(){
+  if(!active||!connected||!panel.open||ritualBusy||ritualPolling||!ritualState)return;
+  const r=ritualState.encounter;
+  if(!r||!['waiting','active'].includes(r.status))return;
+  const g=generation;ritualPolling=true;
+  try{const v=await request('/ritual');if(g!==generation||v.self!==town.self)return;if(JSON.stringify(v.ritual)!==JSON.stringify(ritualState)){ritualState=v.ritual;renderKey='';refresh();}}
+  catch{}finally{if(g===generation)ritualPolling=false;}
+ }
+ function ritualArena(r){
+  const arena=el('div');arena.setAttribute('aria-label','Ritual formation');
+  Object.assign(arena.style,{position:'relative',minHeight:'180px',padding:'16px',border:'1px solid #526b5b',borderRadius:'10px',background:'radial-gradient(ellipse at 50% 53%,#263c30 0%,#101b1a 58%,#0b1214 100%)',display:'grid',gap:'16px',textAlign:'center',overflow:'hidden'});
+  const ring=el('div');Object.assign(ring.style,{position:'absolute',inset:'17% 13%',border:'1px solid #a6b88b',borderRadius:'50%',boxShadow:'0 0 28px #8dbf7850,inset 0 0 20px #8dbf782b',pointerEvents:'none',opacity:'.65'});arena.append(ring);
+  const enemy=el('div',r.enemy.name);Object.assign(enemy.style,{position:'relative',color:'#edb6a6',fontWeight:'600',padding:'6px'});enemy.append(el('p',r.enemy.hp+' / '+r.enemy.maxHp+' vitality'));arena.append(enemy);
+  const peers=el('div');Object.assign(peers.style,{position:'relative',display:'flex',justifyContent:'center',gap:'12px',flexWrap:'wrap'});
+  for(const a of r.players){const b=el('div','Returned '+(a.id+1));Object.assign(b.style,{minWidth:'104px',border:'1px solid #687e69',borderRadius:'8px',background:'#17251f',padding:'8px',color:a.hp?'#cde7cb':'#8b9690'});b.append(el('p',a.hp+' HP · '+a.resonance+' resonance'));peers.append(b);}arena.append(peers);
+  const event=r.events.find(e=>e.type!=='pass');
+  if(event){const fx=el('div',event.art||'Resonance');Object.assign(fx.style,{position:'relative',color:'#e7d3a0',fontSize:'12px',letterSpacing:'.06em'});arena.append(fx);if(typeof ring.animate==='function'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)ring.animate([{opacity:.4,transform:'scale(.88)'},{opacity:1,transform:'scale(1.04)'},{opacity:.65,transform:'scale(1)'}],{duration:650});}
+  contents.append(arena);
  }
  function renderRitual(){
   contents.append(el('h3','Temple of Cultivation · Ethereal Trials'));
@@ -158,14 +177,14 @@ function installOnlineTown(api,transport=null){
    if(v.invite)button('Join cooperative trial',()=>ritualRequest('join',{room:v.invite.id}),locked);
    return;
   }
-  line('Ritual',v.stages[r.stage].name+' · '+r.status);line(r.enemy.name,r.enemy.hp+' / '+r.enemy.maxHp);
+  line('Ritual',v.stages[r.stage].name+' · '+r.status);ritualArena(r);
   const me=r.players.find(a=>a.id===town.self);
   for(const a of r.players)line('Returned '+(a.id+1),a.hp+' / '+a.maxHp+' HP · '+a.resonance+' resonance'+(a.ready?' · Ready':''));
   for(const e of r.events)contents.append(el('p',(e.art||'Pass')+(e.amount===undefined?'':' · '+e.amount),'journal-note'));
   if(r.status==='active'){
    line('Round',r.round+' · '+(r.round%3===0?'Heavy enemy attack incoming':'Enemy preparing'));
    const target=el('select');target.setAttribute('aria-label','Friendly art target');for(const a of r.players.filter(a=>a.hp>0)){const o=el('option','Returned '+(a.id+1));o.value=a.id;o.selected=a.id===town.self;target.append(o);}contents.append(target);
-   for(const id of me.hand||[]){const a=v.arts[id];button(a.name+' · '+a.cost+' resonance · '+a.kind+' '+a.power,()=>ritualRequest('cast',{art:id,room:r.id,round:r.round,target:['heal','ward','bless'].includes(a.kind)?Number(target.value):-1}),locked||me.ready||!me.hp||me.resonance<a.cost);}
+   for(const id of me.hand||[]){const a=v.arts[id],b=button(a.name+' · '+a.cost+' resonance · '+a.kind+' '+a.power,()=>ritualRequest('cast',{art:id,room:r.id,round:r.round,target:['heal','ward','bless'].includes(a.kind)?Number(target.value):-1}),locked||me.ready||!me.hp||me.resonance<a.cost);Object.assign(b.style,{border:'1px solid #71856d',borderRadius:'7px',padding:'11px',textAlign:'left',minHeight:'44px',background:'#172a24'});}
    button('Pass turn',()=>ritualRequest('cast',{art:'pass',room:r.id,round:r.round,target:-1}),locked||me.ready||!me.hp);
   }
   if(r.status==='waiting')contents.append(el('p','Other Returned must choose the same trial and accept the invitation.'));
