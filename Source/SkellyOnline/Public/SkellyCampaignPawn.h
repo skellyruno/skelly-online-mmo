@@ -18,6 +18,7 @@ class UCameraComponent;
 class UPointLightComponent;
 class UMaterialInterface;
 class FSkellyZoneClient;
+class FSkellyActionClient;
 class UAudioComponent;
 
 // Native standalone presentation of the same R2 campaign. Network zone is separate.
@@ -36,7 +37,15 @@ public:
     bool IsOnlineMode() const {return bOnlineMode;}
     bool IsActionMode() const {return bActionMode;}
     bool IsActionDuo() const {return bActionDuo;}
-    const skelly::action::Dungeon& GetActionDungeon() const {return ActionRun;}
+    bool IsActionOnline() const {return bActionOnline;}
+    bool ActionReady() const;
+    FString ActionStatus() const;
+    skelly::action::Hero ActionHero(unsigned I) const;
+    skelly::action::Boss ActionBoss() const;
+    bool ActionVictory() const;
+    bool ActionDefeated() const;
+    unsigned ActionWaltzes() const;
+    int ActionWarningRadius() const;
 private:
     UPROPERTY() TObjectPtr<USceneComponent> Pivot;
     UPROPERTY() TObjectPtr<USceneComponent> VisualRoot;
@@ -69,7 +78,10 @@ private:
     std::size_t LastSavedCount=0;
     bool bSmokeMode=false;
     bool bOnlineMode=false;
-    bool bActionMode=false, bActionDuo=false;
+    bool bActionMode=false, bActionDuo=false, bActionOnline=false, bActionSceneReady=false;
+    TSharedPtr<FSkellyActionClient> ActionClient;
+    int32 ShownActionTick=-1;
+    void TickActionOnline(float Delta);
     skelly::action::Dungeon ActionRun;
     std::array<skelly::action::Input,2> ActionInputs{};
     std::array<bool,2> ActionStrikeQueued{};

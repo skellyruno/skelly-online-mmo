@@ -2,11 +2,13 @@
 import http.client
 import json
 import sys
+import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 from action_zone import Zone
 
 n=0
+snapshots=[]
 def check(ok,label):
     global n
     n+=1
@@ -27,7 +29,7 @@ class Client:
         self.seq+=1
         return self.request('/input',{'sequence':self.seq,'input':v})
     def state(self):
-        status,s=self.request();check(status==200 and s['self']==self.i,'authenticated snapshot');return s
+        status,s=self.request();check(status==200 and s['self']==self.i,'authenticated snapshot');snapshots.append(' '.join(map(str,[s['self'],s['accepted'],s['applied'],*s['state']])));return s
     def close(self):self.conn.close()
 
 lib=sys.argv[1]
@@ -88,6 +90,8 @@ try:
         print('HTTP campaign:',t,'fixed steps; phases',sorted(phases),'Waltzes',s[3])
 finally:
     a.close();b.close();z.close()
+if len(sys.argv)>2:
+    subprocess.run([sys.argv[2],'--snapshots'],input='\n'.join(snapshots)+'\n',text=True,check=True)
 z=Zone(lib,realtime=True);a=Client(z,0)
 try:
     before=a.state()['state'][0];time.sleep(.24);after=a.state()['state'][0];check(after>=before+3,'clock advances independently')

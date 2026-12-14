@@ -13,6 +13,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from spatial_grid import SpatialGrid
+from entity_delta import EntityDelta
 
 TOKEN = re.compile(r'[A-Za-z0-9_-]{43}', re.ASCII)
 MAX_TICKS = 72000
@@ -35,6 +36,7 @@ class Zone:
         self.lock = threading.Lock()
         self.stop = threading.Event()
         self.grid = SpatialGrid(5000,3800,400)
+        self.deltas = [EntityDelta(), EntityDelta()]
         self.pending = [None,None]
         self.accepted = [0,0]
         self.applied = [0,0]
@@ -60,9 +62,12 @@ class Zone:
             def do_GET(self):
                 i=self.identity()
                 if i is None: return self.respond(401,{'error':'unauthorized'})
-                if self.path not in ('/state','/nearby'): return self.respond(404,{'error':'route'})
+                delta = re.fullmatch(r'/entities(?:\?since=([a-f0-9]{32}-[1-9][0-9]{0,8}))?',self.path)
+                if self.path not in ('/state','/nearby') and delta is None: return self.respond(404,{'error':'route'})
                 with zone.lock:
                     if zone.stop.is_set(): status,body=503,{'error':'stopped'}
+                    elif delta is not None:
+                        nearby=zone.nearby(i); status,body=200,zone.deltas[i].update(nearby['tick'],nearby['entities'],delta.group(1))
                     else: status,body=200,zone.nearby(i) if self.path=='/nearby' else zone.snapshot(i)
                 self.respond(status,body)
             def do_POST(self):

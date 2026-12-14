@@ -30,9 +30,13 @@ jobs:
       - run: cmake --build build --config Release --parallel 2
       - run: ctest --test-dir build -C Release --output-on-failure
       - if: runner.os == 'Linux'
-        run: python3 server/test_action_zone.py build/libaction_zone.so
+        run: python3 server/test_action_zone.py build/libaction_zone.so build/action_online_tests
+      - if: runner.os == 'Linux'
+        run: python3 server/test_entity_delta.py build/libaction_zone.so
       - if: runner.os == 'Windows'
-        run: python server/test_action_zone.py build/Release/action_zone.dll
+        run: python server/test_action_zone.py build/Release/action_zone.dll build/Release/action_online_tests.exe
+      - if: runner.os == 'Windows'
+        run: python server/test_entity_delta.py build/Release/action_zone.dll
       - run: python server/test_spatial_grid.py
   network-and-wasm:
     runs-on: ubuntu-24.04
