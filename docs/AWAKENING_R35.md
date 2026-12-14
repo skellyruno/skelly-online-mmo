@@ -5,3 +5,5 @@ Town-side spendable balances are lifetime authenticated material totals minus tr
 The server weather labels now affect both WebGL and software rendering density and palette, using cache keys that include weather. This is atmospheric distance fog, not a native volumetric simulation. The actual running visual result remains unverified.
 
 Added regression for real town checkpoint exchanges, ownership, capacity rollback, replay and reload, plus weather palette checks. Full CI, interactive browser and Unreal gates remain separate.
+
+Review correction: sky blending remains in 8-bit RGB space, while fog remains normalized. Economy requests pause movement commands and synchronization invalidates the cached spendable inventory.

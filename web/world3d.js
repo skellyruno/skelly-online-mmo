@@ -6,7 +6,7 @@ function weatherLight(minute,weather){
  return {...base,key:base.key+':'+weather,densityScale:mist?2.8:1.45,
   ambient:base.ambient.map(v=>v*(mist?.86:.76)),
   fog:base.fog.map((v,i)=>v*(1-t)+[.32,.39,.40][i]*t),
-  sky:base.sky.map(row=>row.map((v,i)=>v*(1-t)+[.32,.39,.40][i]*t))};
+  sky:base.sky.map(row=>row.map((v,i)=>v*(1-t)+[82,99,102][i]*t))};
 }
 function worldLightForMinute(minute){
   if(!Number.isFinite(minute))return {key:'local',day:0,twilight:0,ambient:[1,1,1],fog:null,sky:null,orb:null};

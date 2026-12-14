@@ -19,7 +19,7 @@ function installOnlineTown(api,transport=null){
   wildernessFrame=null;frame.remove();if(travel.open)travel.close();
   if(sync&&active&&connected){
    const g=generation;returning=true;
-   try{if(wildernessPending)await wildernessPending;if(g!==generation)return;const r=await request('/wilderness/sync',{action:'sync'});if(g===generation&&r.self===town.self){expedition={...expedition,progress:r.progress};expeditionNotice='Wilderness progress synchronized.';}}
+   try{if(wildernessPending)await wildernessPending;if(g!==generation)return;const r=await request('/wilderness/sync',{action:'sync'});if(g===generation&&r.self===town.self){expedition={...expedition,progress:r.progress};wildernessEconomy=null;expeditionNotice='Wilderness progress synchronized.';}}
    catch(e){if(g===generation)expeditionNotice='Progress sync unavailable. Your wilderness journal remains intact.';}
    finally{if(g===generation){returning=false;if(!panel.open)panel.showModal();refresh();}}
   }
@@ -34,7 +34,7 @@ function installOnlineTown(api,transport=null){
  };
  window.skellyWildernessReturn=source=>{if(wildernessFrame&&source===wildernessFrame.contentWindow)closeWilderness();};
  function enterWilderness(){
-  if(transport||!active||!connected||!expedition?.bridge||wildernessFrame||returning)return;
+  if(transport||!active||!connected||!expedition?.bridge||wildernessFrame||returning||economyBusy)return;
   const frame=el('iframe');frame.title='Hollowwood';frame.src='/wilderness/play';Object.assign(frame.style,{width:'100%',height:'100%',border:'0',display:'block'});
   wildernessFrame=frame;panel.close();travel.append(frame);travel.showModal();
  }
@@ -56,10 +56,10 @@ function installOnlineTown(api,transport=null){
   finally{if(g===generation){expeditionBusy=false;refresh();}}
  }
  function currentSocial(){if(!social)return null;if(!connected)return {...social,presence:[],signals:[],chat:social.chat?{...social.chat,messages:[]}:undefined};if(social.room!==(town.town.interior?'workshop:'+town.self:'lantern-square'))return social?{...social,presence:[],signals:[],chat:social.chat?{...social.chat,messages:social.chat.messages.filter(m=>m.channel!=='local')}:undefined}:null;return social;}
- const adapter={online:true,snapshot:()=>town.town,social:currentSocial,canLeave:()=>false,step(dx,dz,interact){if(!active||!connected||busy||panel.open||chatPanel.open||travel.open||returning)return;const now=performance.now();if(now-lastMove<49)return;if(!dx&&!dz&&!interact&&!town.town.jobs.some(j=>j.status!=='ready')&&!town.town.sites.some(n=>n.role==='resource'&&!n.available))return;lastMove=now;command(interact?'interact':'step',undefined,dx,dz);},action(op,key){return command(op,key);}};
+ const adapter={online:true,snapshot:()=>town.town,social:currentSocial,canLeave:()=>false,step(dx,dz,interact){if(!active||!connected||busy||economyBusy||panel.open||chatPanel.open||travel.open||returning)return;const now=performance.now();if(now-lastMove<49)return;if(!dx&&!dz&&!interact&&!town.town.jobs.some(j=>j.status!=='ready')&&!town.town.sites.some(n=>n.role==='resource'&&!n.available))return;lastMove=now;command(interact?'interact':'step',undefined,dx,dz);},action(op,key){return command(op,key);}};
  async function syncTown(g){const v=await request('/settlement');if(g!==generation)return;if(!validTown(v)||v.self!==town.self)throw Error('Invalid settlement response');if(v.sequence>=town.sequence)town=v;}
  async function heartbeat(){if(!active||socialBusy||pollBusy||busy)return;const g=generation,rev=revision;pollBusy=true;try{if(!connected)await syncTown(g);if(g!==generation)return;const v=await request('/social');if(g!==generation||rev!==revision||socialBusy||busy||v.sequence<social.sequence)return;if(!validSocial(v))throw Error('Invalid social response');social=v;const recovered=!connected;connected=true;if(recovered)error='Connection restored · previous commands were not replayed';api.present();}catch(e){if(g===generation&&rev===revision){if(e.status===401){disconnect();status('Session expired · reconnect with your access token');return;}connected=false;error='Connection lost · resynchronizing';api.present();}}finally{if(g===generation){pollBusy=false;refresh();}}}
- async function command(op,key,dx=0,dz=0){if(!active||!connected||busy||socialBusy)return false;const g=generation;++revision;busy=true;try{const v=await request('/settlement',{sequence:town.sequence+1,op,...(op==='step'?{dx,dz}:['craft','claim','trade','furnish'].includes(op)?{key}:{})});if(g!==generation)return false;if(!validTown(v)||v.self!==town.self)throw Error('Invalid settlement response');town=v;error=v.applied?'':'Action unavailable here';api.present();return !!v.applied;}catch(e){if(g===generation){if(e.status!==429){connected=false;error='Action result uncertain · resynchronizing (not replayed)';api.present();}}return false;}finally{if(g===generation){busy=false;refresh();}}}
+ async function command(op,key,dx=0,dz=0){if(!active||!connected||busy||socialBusy||economyBusy)return false;const g=generation;++revision;busy=true;try{const v=await request('/settlement',{sequence:town.sequence+1,op,...(op==='step'?{dx,dz}:['craft','claim','trade','furnish'].includes(op)?{key}:{})});if(g!==generation)return false;if(!validTown(v)||v.self!==town.self)throw Error('Invalid settlement response');town=v;error=v.applied?'':'Action unavailable here';api.present();return !!v.applied;}catch(e){if(g===generation){if(e.status!==429){connected=false;error='Action result uncertain · resynchronizing (not replayed)';api.present();}}return false;}finally{if(g===generation){busy=false;refresh();}}}
  async function socialCommand(op,key,extra={}){if(!active||!connected||socialBusy||busy||performance.now()<socialCooldown)return;const g=generation;++revision;socialBusy=true;refresh();try{const v=await request('/social',{sequence:social.sequence+1,op,...(key===undefined?{}:{key}),...extra});if(g!==generation)return;if(!validSocial(v))throw Error('Invalid social response');social=v;if(op==='contribute')await syncTown(g);if(g!==generation)return;error=v.applied?'':'Social action unavailable';api.present();return !!v.applied;}catch(e){if(g===generation){if(e.status!==429){connected=false;error='Social result uncertain · resynchronizing';api.present();}else error='Please wait briefly before sending another signal.';}}finally{if(g===generation){socialBusy=false;const delay=op==='chat'?850:300;socialCooldown=performance.now()+delay;clearTimeout(cooldownTimer);cooldownTimer=setTimeout(refresh,delay+10);refresh();}}}
  async function login(token){if(active||busy||!api.ready())return;token=token.trim();if(!/^[A-Za-z0-9_-]{43}$/.test(token)){status('Enter a provisioned 43-character access token.');return;}busy=true;const g=++generation;try{const v=await request('/settlement',null,token);if(g!==generation)return;if(!validTown(v))throw Error('Invalid settlement response');town=v;const s=await request('/social',null,token);if(g!==generation)return;if(!validSocial(s))throw Error('Invalid social response');secret=token;social=s;active=connected=true;restore=api.activate(adapter);if(!restore){active=connected=false;secret='';throw Error('Return to the expedition sanctuary before connecting.');}poll=setInterval(heartbeat,1000);error='';panel.close();api.present();}catch(e){if(g===generation){active=connected=false;secret='';error=e.status===401?'Access token rejected.':e.message;}}finally{if(g===generation){busy=false;refresh();}}}
  function disconnect(){if(!active)return;closeWilderness(false);returning=false;wildernessEconomy=null;economyBusy=false;economyNotice='';++generation;clearInterval(poll);clearTimeout(cooldownTimer);socialCooldown=0;poll=null;active=connected=busy=socialBusy=pollBusy=false;secret='';social=null;expedition=null;expeditionBusy=false;expeditionNotice='';if(chatPanel.open)chatPanel.close();draft.value='';reportReceipt=null;reportBox.hidden=true;reportNotice='';chatLog.replaceChildren();chatKey='';const old=restore;restore=null;old?.();town=null;error='Disconnected. Offline progress was not changed.';api.clear();refresh();}
@@ -80,7 +80,7 @@ function installOnlineTown(api,transport=null){
     if(expedition.bridge&&!transport){
      contents.append(el('p','Travel to Hollowwood using this account. Return here to synchronize earned progression.'));
      button('Travel to Hollowwood',enterWilderness,!connected||expeditionBusy||returning);
-     button('Synchronize wilderness progression',async()=>{if(expeditionBusy)return;const g=generation;expeditionBusy=true;refresh();try{const r=await request('/wilderness/sync',{action:'sync'});if(g===generation&&r.self===town.self){expedition={...expedition,progress:r.progress};expeditionNotice='Wilderness progress synchronized.';}}catch{if(g===generation)expeditionNotice='Could not synchronize; retry when the wilderness is available.';}finally{if(g===generation){expeditionBusy=false;refresh();}}},!connected||expeditionBusy);
+     button('Synchronize wilderness progression',async()=>{if(expeditionBusy)return;const g=generation;expeditionBusy=true;refresh();try{const r=await request('/wilderness/sync',{action:'sync'});if(g===generation&&r.self===town.self){expedition={...expedition,progress:r.progress};wildernessEconomy=null;expeditionNotice='Wilderness progress synchronized.';}}catch{if(g===generation)expeditionNotice='Could not synchronize; retry when the wilderness is available.';}finally{if(g===generation){expeditionBusy=false;refresh();}}},!connected||expeditionBusy);
      if(expedition.progress){const p=expedition.progress;line('Wilderness cultivation',p.level+' · '+p.xp+' XP');line('Guardian clears',p.clears);for(const [name,qty] of Object.entries(p.materials||{}))line(name+' · lifetime earned',qty);}
      renderWildernessEconomy();
     }else{
@@ -97,7 +97,7 @@ function installOnlineTown(api,transport=null){
  }
  let wildernessEconomy=null,economyBusy=false,economyNotice='';
  async function wildernessEconomyRequest(action,item){
-  if(economyBusy||!active||!connected)return;
+  if(economyBusy||busy||socialBusy||!active||!connected)return;
   const g=generation;economyBusy=true;economyNotice='';renderKey='';refresh();
   try{
    const v=await request('/wilderness/economy',action?{action,item,sequence:wildernessEconomy.sequence+1}:null);
@@ -106,13 +106,13 @@ function installOnlineTown(api,transport=null){
    if(v.town&&validTown({...v.town,self:town.self})&&v.town.sequence>=town.sequence)town={...v.town,self:town.self};
    economyNotice=action?'Completed '+action+'.':'Inventory synchronized.';
    api.present();
-  }catch(e){if(g===generation)economyNotice=e.message||'Economy request failed.';}
+  }catch(e){if(g===generation){economyNotice=e.message||'Economy request failed.';if(e.status===409||!e.status)wildernessEconomy=null;}}
   finally{if(g===generation){economyBusy=false;renderKey='';refresh();}}
  }
  function renderWildernessEconomy(){
   contents.append(el('h3','Hollowwood inventory & trade'));
   button('Refresh spendable inventory',()=>wildernessEconomyRequest(),!connected||economyBusy);
-  if(!wildernessEconomy){contents.append(el('p','Refresh to see your spendable materials.'));return;}
+  if(!wildernessEconomy){contents.append(el('p',economyNotice||'Refresh to see your spendable materials.'));return;}
   const w=wildernessEconomy;
   for(const [name,qty] of Object.entries(w.materials))line(name,qty);
   const can=cost=>Object.entries(cost).every(([k,n])=>(w.materials[k]||0)>=n);
