@@ -22,6 +22,7 @@ function init(db){
 }
 function completed(v,id){
  const s=v?.state;
+ if(v?.living?.continuous===true)return v.version===1&&v.self===id&&Array.isArray(s)&&s.length===37&&s.every(Number.isSafeInteger)&&s[0]===v.living.tick&&Number.isSafeInteger(v.living.clears)&&v.living.clears>0&&v.living.clears<=s[0]&&s[5]===2;
  return v?.version===1&&v.self===id&&Array.isArray(s)&&s.length===37&&s.every(Number.isSafeInteger)&&
    s[0]>0&&s[0]<=72000&&s[1]===1&&s[2]===0&&s[5]===2&&s[14+10*id]===1&&s[15+10*id]===1&&s[30]===0;
 }

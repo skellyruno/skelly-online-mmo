@@ -6,6 +6,7 @@ import hashlib
 import json
 import pathlib
 import sqlite3
+import uuid
 
 LIMIT = 72000
 ZERO = [0] * 6
@@ -42,6 +43,9 @@ class Journal:
             self.db.execute('INSERT OR IGNORE INTO meta VALUES (?,?)',('signature',signature))
             if self.db.execute('SELECT v FROM meta WHERE k=?',('signature',)).fetchone()!=(signature,):
                 raise ValueError('Journal rules or identities changed; preserve and migrate explicitly')
+            self.db.execute('INSERT OR IGNORE INTO meta VALUES (?,?)',('world_id',uuid.uuid4().hex))
+            self.world_id=self.db.execute('SELECT v FROM meta WHERE k=?',('world_id',)).fetchone()[0]
+            if not isinstance(self.world_id,str) or len(self.world_id)!=32 or any(c not in '0123456789abcdef' for c in self.world_id):raise ValueError('Invalid world identity')
         except BaseException:
             self.close()
             raise

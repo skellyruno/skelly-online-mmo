@@ -88,6 +88,7 @@ jobs:
       - run: python3 tests/test_resonant_parity.py build/view/libaction_zone.so build-expedition.wasm
       - run: python3 server/build.py build/zone.wasm
       - run: node server/test_expedition_rewards.cjs build/zone.wasm
+      - run: node server/test_wilderness_gateway.cjs build/zone.wasm
       - run: node server/test_settlement.cjs build/zone.wasm
       - run: node server/test_social.cjs build/zone.wasm
       - run: node server/test_chat.cjs build/zone.wasm

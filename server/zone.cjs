@@ -4,7 +4,7 @@
 const http=require('node:http'),fs=require('node:fs'),crypto=require('node:crypto');
 const {DatabaseSync}=require('node:sqlite');
 const profile=require('./profile.cjs'), settlement=require('./settlement.cjs'), social=require('./social.cjs');
-const expedition=require('./expedition_rewards.cjs');
+const expedition=require('./expedition_rewards.cjs'),wilderness=require('./wilderness_gateway.cjs');
 const MAX_TICKS=10000, MAX_BODY=512, VERSION=2;
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const token=()=>crypto.randomBytes(32).toString('base64url');
@@ -33,7 +33,7 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true,previewPat
   db=new DatabaseSync(canonical);db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=3000; PRAGMA foreign_keys=ON;');
   if(db.prepare('SELECT count(*) AS n FROM players').get().n!==2)throw Error('Provision two players before starting.');
   profile.init(db);
-  const town=settlement.init(db), community=social.init(db,town), trials=expedition.service(db,actionTrial);
+  const town=settlement.init(db), community=social.init(db,town), trials=expedition.service(db,actionTrial),wild=wilderness.service(db,actionTrial);
   const bytes=fs.readFileSync(wasmPath), signature=VERSION+':'+hash(bytes);
   db.prepare('INSERT OR IGNORE INTO meta VALUES (?,?)').run('rules',signature);
   if(db.prepare('SELECT v FROM meta WHERE k=?').get('rules').v!==signature)throw Error('Rules changed: explicit save migration required.');
@@ -72,19 +72,31 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true,previewPat
       if(halted||closing)return fail(res,503,'zone unavailable');
       const localOrigin='http://127.0.0.1:'+server.address().port;
       if(req.headers.origin&&req.headers.origin!==localOrigin)return fail(res,403,'origin not allowed');
-      if(req.method==='GET'&&req.url==='/play'&&preview){if(req.headers.host!==localOrigin.slice(7))return fail(res,403,'loopback host required');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"});return res.end(preview);}
+      if(req.method==='GET'&&req.url==='/play'&&preview){if(req.headers.host!==localOrigin.slice(7))return fail(res,403,'loopback host required');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"});return res.end(preview);}
+      if(req.method==='GET'&&req.url==='/wilderness/play'&&wild.enabled){
+        if(req.headers.host!==localOrigin.slice(7))return fail(res,403,'loopback host required');
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"});return res.end(wild.preview);
+      }
       const m=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization||'');
       const player=m&&db.prepare('SELECT id FROM players WHERE token_hash=?').get(hash(m[1]));
       if(!player)return fail(res,401,'unauthorized');const id=player.id;
       if(req.method==='GET'&&req.url==='/social')return send(res,200,{self:id,...community.view(id)});
       if(req.method==='GET'&&req.url==='/settlement')return send(res,200,{self:id,...town.view(id)});
-      if(req.method==='GET'&&req.url==='/expedition')return send(res,200,{self:id,...trials.view(id)});
+      if(req.method==='GET'&&req.url==='/expedition')return send(res,200,{self:id,...trials.view(id),bridge:wild.enabled,progress:wild.view(id)});
+      if(req.method==='GET'&&['/wilderness/layout','/wilderness/state','/wilderness/sync'].includes(req.url)){
+        if(req.headers.host!==localOrigin.slice(7))return fail(res,403,'loopback host required');
+        const r=await wild.request(id,req.url.slice(11));return send(res,r.status,r.data);
+      }
       if(req.method==='GET'&&req.url==='/state')return send(res,200,snapshot(id));
-      if(req.method!=='POST'||!['/action','/profile','/settlement','/social','/expedition'].includes(req.url))return fail(res,404,'unknown route');
+      if(req.method!=='POST'||!['/action','/profile','/settlement','/social','/expedition','/wilderness/input'].includes(req.url))return fail(res,404,'unknown route');
       if(req.headers['content-type']!=='application/json')return fail(res,415,'JSON required');
       let size=0,buf=[];for await(const chunk of req){size+=chunk.length;if(size>(req.url==='/social'?2048:MAX_BODY)){fail(res,413,'body too large');return;}buf.push(chunk);}
       if(closing||halted)return fail(res,503,'zone unavailable');
       let cmd;try{cmd=JSON.parse(Buffer.concat(buf).toString('utf8'));}catch{return fail(res,400,'invalid JSON');}
+      if(req.url==='/wilderness/input'){
+        if(req.headers.host!==localOrigin.slice(7))return fail(res,403,'loopback host required');
+        const r=await wild.request(id,'/input',cmd);return send(res,r.status,r.data);
+      }
       if(req.url==='/expedition'){
         if(!cmd||Object.keys(cmd).join(',')!=='action'||cmd.action!=='claim')return fail(res,400,'invalid expedition command');
         const {status,...result}=await trials.claim(id);return send(res,status,{self:id,...result});

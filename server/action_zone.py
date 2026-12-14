@@ -185,6 +185,7 @@ class Zone:
             if not self.lib.expedition_guards(self.handle,guards,30): raise RuntimeError('guard snapshot failed')
             result['guards']=[list(guards[j:j+10]) for j in range(0,30,10)]
         if self.living:result['living']=self.living.view(i)
+        if self.continuous and self.journal:result['living']['worldId']=self.journal.world_id
         return result
     def apply_step(self,tick,seqs,values):
         before=self.snapshot(0)['state']

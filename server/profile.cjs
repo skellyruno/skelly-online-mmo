@@ -6,8 +6,8 @@ const RECIPES=Object.freeze({
   'cloak:chapel':Object.freeze({slot:'cloak',cost:3,requiredRelics:2}),
   'emblem:vault':Object.freeze({slot:'emblem',cost:4,requiredRelics:3})
 });
-const expedition=require('./expedition_rewards.cjs');
-function init(db){expedition.init(db);db.exec(`CREATE TABLE IF NOT EXISTS crafted (
+const expedition=require('./expedition_rewards.cjs'),wilderness=require('./wilderness_gateway.cjs');
+function init(db){expedition.init(db);wilderness.init(db);db.exec(`CREATE TABLE IF NOT EXISTS crafted (
  player INTEGER NOT NULL REFERENCES players(id), item TEXT NOT NULL, cost INTEGER NOT NULL CHECK(cost>0), PRIMARY KEY(player,item));
  CREATE TABLE IF NOT EXISTS equipment (
  player INTEGER NOT NULL, slot TEXT NOT NULL, item TEXT NOT NULL,
@@ -27,7 +27,7 @@ function read(db,id,xp,relics,complete){
  const credit=Math.max(0,relics*3-crafted.reduce((n,r)=>n+r.cost,0));
  return {cultivation:cultivation(xp,relics,complete),credits:credit,crafted:crafted.map(r=>r.item),
   equipment:{...Object.fromEntries(equipment.map(r=>[r.slot,r.item])),...(trophy?{trophy:expedition.ITEM}:{})},
-  expeditionRewards:trophy?[expedition.ITEM]:[],
+  expeditionRewards:trophy?[expedition.ITEM]:[],wilderness:wilderness.read(db,id),
   recipes:Object.entries(RECIPES).map(([item,r])=>({item,...r,unlocked:relics>=r.requiredRelics}))};
 }
 function mutate(db,id,command,xp,relics,complete){
