@@ -17,5 +17,5 @@ with tempfile.TemporaryDirectory() as tmp:
             elif line.startswith('f '):f.append([int(x)-1 for x in line.split()[1:]])
         models[path.stem]={'v':v,'f':f}
     page=(ROOT/'web/expedition.html').read_text(encoding='utf-8')
-    for key,value in [('WORLD3D',(ROOT/'web/world3d.js').read_text(encoding='utf-8')),('OFFLINE_JS',(ROOT/'web/expedition_offline.js').read_text(encoding='utf-8')),('EXPEDITION_WASM',base64.b64encode(wasm.read_bytes()).decode('ascii')),('LAYOUT','null'),('ASSETS',json.dumps(models,separators=(',',':'))),('TOKEN',''),('MANUAL',json.dumps(args.manual))]:page=page.replace('/*'+key+'*/',value)
+    for key,value in [('WORLD3D',(ROOT/'web/world3d.js').read_text(encoding='utf-8')),('SETTLEMENT_JS',(ROOT/'web/settlement.js').read_text(encoding='utf-8')),('OFFLINE_JS',(ROOT/'web/expedition_offline.js').read_text(encoding='utf-8')),('EXPEDITION_WASM',base64.b64encode(wasm.read_bytes()).decode('ascii')),('LAYOUT','null'),('ASSETS',json.dumps(models,separators=(',',':'))),('TOKEN',''),('MANUAL',json.dumps(args.manual)),('THIRD_PARTY_NOTICES','\n'.join((ROOT/'THIRD_PARTY'/n).read_text(encoding='utf-8') for n in ['BitCraft-Apache-2.0.txt','BitCraft-NOTICE.txt','Reldens-MIT.txt','SimonDev-MIT.txt']).replace('--','—'))]:page=page.replace('/*'+key+'*/',value)
     args.output.write_text(page,encoding='utf-8')

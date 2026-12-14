@@ -1,0 +1,9 @@
+BitCraft
+Copyright © Clockwork Laboratories, Inc. ("Clockwork Labs")
+
+Source code in BitCraftPublic is licensed under Apache License 2.0. Original source:
+https://github.com/clockworklabs/BitCraftPublic/blob/2b54b028216a4b479997bfbbf9c2b66edec2551c/BitCraftServer/packages/game/src/game/entities/passive_craft_state.rs
+Skelly Online modifies the oldest-queued crafting algorithm in web/settlement.js,
+using an original bounded, local simulation rather than SpacetimeDB reducers.
+No BitCraft assets, world data, balance, trademarks, or protected content reused.
+Upstream NOTICE: https://github.com/clockworklabs/BitCraftPublic/blob/2b54b028216a4b479997bfbbf9c2b66edec2551c/NOTICE
