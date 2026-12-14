@@ -1,7 +1,7 @@
 'use strict';
 // Authoritative turn-based prototype. Original art names and mechanics.
 // All commands are validated against server-owned decks, resonance and turn state.
-const crypto=require('node:crypto'),academy=require('./academy.cjs');
+const crypto=require('node:crypto'),academy=require('./academy.cjs'),codex=require('./ritual_codex.cjs');
 const PATHS={
  necromancy:{name:'Necromancy',arts:[['bone-harvest','Bone Harvest',2,'drain',30],['grave-curse','Grave Curse',1,'curse',40],['ossuary','Ossuary Host',4,'attack',72]]},
  celestial:{name:'Celestial',arts:[['dawn-ray','Dawn Ray',2,'attack',36],['sanctuary','Sanctuary',2,'heal',36],['judgment','Astral Judgment',4,'attack',76]]},
@@ -24,6 +24,7 @@ function encounter(p,mode){
 }
 function resolve(r){
  const log=[];
+ const before={enemy:r.enemy.hp,players:r.players.map(a=>({id:a.id,hp:a.hp}))};
  for(const a of r.players){
   const choice=a.choice;a.choice=null;if(!a.hp||!choice)continue;
   if(choice.art==='pass'){log.push({type:'pass',actor:a.id});continue;}
@@ -54,7 +55,7 @@ function resolve(r){
   }
   if(!r.players.some(a=>a.hp>0)||r.round>=60)r.status='defeat';
  }
- r.events=log;if(r.status==='active'){r.round++;for(const a of r.players)if(a.hp)a.resonance=Math.min(7,a.resonance+(a.regen||1));}
+ r.playback={round:r.round,before,after:{enemy:r.enemy.hp,players:r.players.map(a=>({id:a.id,hp:a.hp}))}};r.events=log;if(r.status==='active'){r.round++;for(const a of r.players)if(a.hp)a.resonance=Math.min(7,a.resonance+(a.regen||1));}
 }
 function init(db,town=null){
  db.exec(`CREATE TABLE IF NOT EXISTS ritual_characters_v1(player INTEGER PRIMARY KEY REFERENCES players(id),data TEXT NOT NULL);
@@ -66,7 +67,7 @@ function init(db,town=null){
  function view(id){
   const p=get(id),r=p?.room?room(p.room):null,other=get(1-id),invite=other?.room?room(other.room):null;
   const visible=r?{...r,players:r.players.map(a=>a.id===id?{...a,deck:undefined,draw:undefined,choice:undefined,ready:!!a.choice}:{id:a.id,path:a.path,name:a.name,robe:a.robe,hp:a.hp,maxHp:a.maxHp,regen:a.regen||1,resonance:a.resonance,ready:!!a.choice})}:null;
-  return {character:p,academy:{sites:academy.SITES,robes:academy.ROBES,objective:academy.objective(p),master:p?academy.MASTERS[p.path]:null},paths:Object.fromEntries(Object.entries(PATHS).map(([k,v])=>[k,v.name])),arts:ARTS,unlocked:p?allowed(p):[],stages:STAGES,encounter:visible,invite:!p?.room&&invite?.status==='waiting'&&invite.stage===p?.stage?{id:invite.id,stage:invite.stage}:null};
+  return {character:p,codex:codex.view(p,STAGES),academy:{sites:academy.SITES,robes:academy.ROBES,objective:academy.objective(p),master:p?academy.MASTERS[p.path]:null},paths:Object.fromEntries(Object.entries(PATHS).map(([k,v])=>[k,v.name])),arts:ARTS,unlocked:p?allowed(p):[],stages:STAGES,encounter:visible,invite:!p?.room&&invite?.status==='waiting'&&invite.stage===p?.stage?{id:invite.id,stage:invite.stage}:null};
  }
  function command(id,c){
   if(!c||typeof c!=='object'||!Number.isSafeInteger(c.sequence)||c.sequence<1||c.sequence>2147483647)return {status:400,error:'Invalid ritual sequence'};
