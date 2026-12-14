@@ -62,7 +62,7 @@ function installOnlineTown(api,transport=null){
  async function command(op,key,dx=0,dz=0){if(!active||!connected||busy||socialBusy)return false;const g=generation;++revision;busy=true;try{const v=await request('/settlement',{sequence:town.sequence+1,op,...(op==='step'?{dx,dz}:['craft','claim','trade','furnish'].includes(op)?{key}:{})});if(g!==generation)return false;if(!validTown(v)||v.self!==town.self)throw Error('Invalid settlement response');town=v;error=v.applied?'':'Action unavailable here';api.present();return !!v.applied;}catch(e){if(g===generation){if(e.status!==429){connected=false;error='Action result uncertain · resynchronizing (not replayed)';api.present();}}return false;}finally{if(g===generation){busy=false;refresh();}}}
  async function socialCommand(op,key,extra={}){if(!active||!connected||socialBusy||busy||performance.now()<socialCooldown)return;const g=generation;++revision;socialBusy=true;refresh();try{const v=await request('/social',{sequence:social.sequence+1,op,...(key===undefined?{}:{key}),...extra});if(g!==generation)return;if(!validSocial(v))throw Error('Invalid social response');social=v;if(op==='contribute')await syncTown(g);if(g!==generation)return;error=v.applied?'':'Social action unavailable';api.present();return !!v.applied;}catch(e){if(g===generation){if(e.status!==429){connected=false;error='Social result uncertain · resynchronizing';api.present();}else error='Please wait briefly before sending another signal.';}}finally{if(g===generation){socialBusy=false;const delay=op==='chat'?850:300;socialCooldown=performance.now()+delay;clearTimeout(cooldownTimer);cooldownTimer=setTimeout(refresh,delay+10);refresh();}}}
  async function login(token){if(active||busy||!api.ready())return;token=token.trim();if(!/^[A-Za-z0-9_-]{43}$/.test(token)){status('Enter a provisioned 43-character access token.');return;}busy=true;const g=++generation;try{const v=await request('/settlement',null,token);if(g!==generation)return;if(!validTown(v))throw Error('Invalid settlement response');town=v;const s=await request('/social',null,token);if(g!==generation)return;if(!validSocial(s))throw Error('Invalid social response');secret=token;social=s;active=connected=true;restore=api.activate(adapter);if(!restore){active=connected=false;secret='';throw Error('Return to the expedition sanctuary before connecting.');}poll=setInterval(heartbeat,1000);error='';panel.close();api.present();}catch(e){if(g===generation){active=connected=false;secret='';error=e.status===401?'Access token rejected.':e.message;}}finally{if(g===generation){busy=false;refresh();}}}
- function disconnect(){if(!active)return;closeWilderness(false);returning=false;++generation;clearInterval(poll);clearTimeout(cooldownTimer);socialCooldown=0;poll=null;active=connected=busy=socialBusy=pollBusy=false;secret='';social=null;expedition=null;expeditionBusy=false;expeditionNotice='';if(chatPanel.open)chatPanel.close();draft.value='';reportReceipt=null;reportBox.hidden=true;reportNotice='';chatLog.replaceChildren();chatKey='';const old=restore;restore=null;old?.();town=null;error='Disconnected. Offline progress was not changed.';api.clear();refresh();}
+ function disconnect(){if(!active)return;closeWilderness(false);returning=false;wildernessEconomy=null;economyBusy=false;economyNotice='';++generation;clearInterval(poll);clearTimeout(cooldownTimer);socialCooldown=0;poll=null;active=connected=busy=socialBusy=pollBusy=false;secret='';social=null;expedition=null;expeditionBusy=false;expeditionNotice='';if(chatPanel.open)chatPanel.close();draft.value='';reportReceipt=null;reportBox.hidden=true;reportNotice='';chatLog.replaceChildren();chatKey='';const old=restore;restore=null;old?.();town=null;error='Disconnected. Offline progress was not changed.';api.clear();refresh();}
  function line(k,v){const r=el('div',undefined,'journal-line');r.append(el('span',k),el('span',String(v)));contents.append(r);}
  function button(label,fn,disabled=false){const b=el('button',label,'town-command');b.disabled=disabled;b.onclick=fn;contents.append(b);return b;}
  function refresh(){const ss=active?currentSocial():null,clock=ss?.world,clockText=clock?`${String(Math.floor(clock.minute/60)).padStart(2,'0')}:${String(clock.minute%60).padStart(2,'0')} · ${clock.phase}`:'';badge.textContent=active?`${connected?'ONLINE · Returned '+(town.self+1):'RECONNECTING'}${clockText?' · '+clockText:''}${ss?.presence.length?' · 1 nearby':''}`:'Offline preview';badge.dataset.connected=String(active&&connected);launch.textContent=active?'Community':'Online';if(active&&error)$('townStatus').textContent=error;
@@ -81,7 +81,8 @@ function installOnlineTown(api,transport=null){
      contents.append(el('p','Travel to Hollowwood using this account. Return here to synchronize earned progression.'));
      button('Travel to Hollowwood',enterWilderness,!connected||expeditionBusy||returning);
      button('Synchronize wilderness progression',async()=>{if(expeditionBusy)return;const g=generation;expeditionBusy=true;refresh();try{const r=await request('/wilderness/sync',{action:'sync'});if(g===generation&&r.self===town.self){expedition={...expedition,progress:r.progress};expeditionNotice='Wilderness progress synchronized.';}}catch{if(g===generation)expeditionNotice='Could not synchronize; retry when the wilderness is available.';}finally{if(g===generation){expeditionBusy=false;refresh();}}},!connected||expeditionBusy);
-     if(expedition.progress){const p=expedition.progress;line('Wilderness cultivation',p.level+' · '+p.xp+' XP');line('Guardian clears',p.clears);for(const [name,qty] of Object.entries(p.materials||{}))line(name,qty);}
+     if(expedition.progress){const p=expedition.progress;line('Wilderness cultivation',p.level+' · '+p.xp+' XP');line('Guardian clears',p.clears);for(const [name,qty] of Object.entries(p.materials||{}))line(name+' · lifetime earned',qty);}
+     renderWildernessEconomy();
     }else{
      contents.append(el('p','Enter the cooperative trial with your separately issued action token. Return here after victory to claim your permanent trophy.'));
      button('Open Causeway trial',()=>window.open(expedition.playUrl,'_blank','noopener,noreferrer'),!connected||expeditionBusy);
@@ -93,6 +94,40 @@ function installOnlineTown(api,transport=null){
   if(expeditionNotice)contents.append(el('p',expeditionNotice,'journal-note'));
   contents.append(el('h3','Faction allegiance'));line('Pledge',ss.allegiance||'Unpledged');for(const f of ['keepers','artisans','wardens']){line(f[0].toUpperCase()+f.slice(1),`${ss.standing[f]} · ${ss.reactions[f]}`);if(!ss.allegiance)button('Pledge to '+f,()=>socialCommand('pledge',f),locked||ss.standing[f]<20);}if(ss.allegiance)button('Renounce allegiance',()=>socialCommand('renounce'),locked);
   contents.append(el('h3','Nearby signals'));for(const code of ['greet','help','ready','thanks','rest'])button(code[0].toUpperCase()+code.slice(1),()=>socialCommand('signal',code),locked);for(const s of ss.signals.slice(-5))contents.append(el('p',`Returned ${s.sender+1}: ${s.text}`));if(error)contents.append(el('p',error,'online-error'));const exit=button('Disconnect to offline preview',()=>{disconnect();panel.close();});exit.disabled=false;
+ }
+ let wildernessEconomy=null,economyBusy=false,economyNotice='';
+ async function wildernessEconomyRequest(action,item){
+  if(economyBusy||!active||!connected)return;
+  const g=generation;economyBusy=true;economyNotice='';renderKey='';refresh();
+  try{
+   const v=await request('/wilderness/economy',action?{action,item,sequence:wildernessEconomy.sequence+1}:null);
+   if(g!==generation||v.self!==town.self)return;
+   wildernessEconomy=v.economy;
+   if(v.town&&validTown({...v.town,self:town.self})&&v.town.sequence>=town.sequence)town={...v.town,self:town.self};
+   economyNotice=action?'Completed '+action+'.':'Inventory synchronized.';
+   api.present();
+  }catch(e){if(g===generation)economyNotice=e.message||'Economy request failed.';}
+  finally{if(g===generation){economyBusy=false;renderKey='';refresh();}}
+ }
+ function renderWildernessEconomy(){
+  contents.append(el('h3','Hollowwood inventory & trade'));
+  button('Refresh spendable inventory',()=>wildernessEconomyRequest(),!connected||economyBusy);
+  if(!wildernessEconomy){contents.append(el('p','Refresh to see your spendable materials.'));return;}
+  const w=wildernessEconomy;
+  for(const [name,qty] of Object.entries(w.materials))line(name,qty);
+  const can=cost=>Object.entries(cost).every(([k,n])=>(w.materials[k]||0)>=n);
+  const price=cost=>Object.entries(cost).map(([k,n])=>n+' '+k).join(', ');
+  contents.append(el('p','Trade at the Road Trader. Craft at the Bellsmith. Accessories are cosmetic in this revision.'));
+  for(const [id,r] of Object.entries(w.offers)){
+   line(r.name,price(r.cost)+' → '+price(r.reward));
+   button('Exchange',()=>wildernessEconomyRequest('exchange',id),economyBusy||!connected||town.town.target!=='market'||!can(r.cost));
+  }
+  for(const [id,r] of Object.entries(w.recipes)){
+   line(r.name,w.equipment[r.slot]===id?'Equipped':w.owned.includes(id)?'Crafted':price(r.cost));
+   if(w.owned.includes(id))button('Equip '+r.name,()=>wildernessEconomyRequest('equip',id),economyBusy||!connected||w.equipment[r.slot]===id);
+   else button('Craft '+r.name,()=>wildernessEconomyRequest('craft',id),economyBusy||!connected||town.town.target!=='forge'||!can(r.cost));
+  }
+  if(economyNotice)contents.append(el('p',economyNotice,'journal-note'));
  }
  function refreshChat(){chatButton.hidden=!active;if(!chatPanel.open||!social)return;const ss=currentSocial(),c=ss.chat||{messages:[],blocked:false};const locked=!connected||socialBusy||busy||performance.now()<socialCooldown;send.disabled=locked;block.disabled=locked;block.textContent=c.blocked?'Unblock other Returned':'Block other Returned';reportSend.disabled=locked;chatStatus.textContent=reportNotice||error||'Last 5 minutes · up to 64 messages · only reported messages saved';const rows=c.messages.filter(m=>m.channel!=='local'||ss.room===social.room);const key=JSON.stringify(rows);if(key!==chatKey){const nearEnd=chatLog.scrollHeight-chatLog.clientHeight-chatLog.scrollTop<35;chatKey=key;chatLog.replaceChildren(...rows.map(m=>{const r=el('p');r.append(el('strong',`[${m.channel}] Returned ${m.sender+1}: `),document.createTextNode(m.text));if(m.sender!==town.self&&m.receipt){const b=el('button','Report','chat-report');b.type='button';b.setAttribute('aria-label','Report message from Returned '+(m.sender+1));b.onclick=()=>{reportReceipt=m.receipt;reportNotice='';reportBox.hidden=false;reportReason.focus();};r.append(b);}return r;}));if(nearEnd)chatLog.scrollTop=chatLog.scrollHeight;}if(reportReceipt&&!rows.some(m=>m.receipt===reportReceipt)){reportReceipt=null;reportBox.hidden=true;}}
  reportCancel.onclick=()=>{reportReceipt=null;reportBox.hidden=true;};reportSend.onclick=async()=>{if(!reportReceipt||reportSend.disabled)return;const ok=await socialCommand('report',undefined,{receipt:reportReceipt,reason:reportReason.value});reportNotice=ok?'Report saved for operator review.':'Report not saved · message may be expired or already reported.';reportReceipt=null;reportBox.hidden=true;refreshChat();};

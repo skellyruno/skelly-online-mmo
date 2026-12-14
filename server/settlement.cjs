@@ -42,6 +42,17 @@ function init(db,clock=()=>performance.now()){
   const verify=createSettlement();if(!verify.restore(cp))throw Error('Invalid waystone debit');
   if(write.run(sequence,JSON.stringify(cp),id).changes!==1)throw Error('missing contributor');return true;
  }
- return {view,command,contributeWaystone};
+ // Server-internal credit only; callers must debit verified wilderness materials atomically.
+ function creditWilderness(id,reward){
+  if(!db.isTransaction)throw Error('Wilderness exchange requires transaction');
+  const {town,sequence}=read(id),cp=town.checkpoint();
+  if(cp.interior||!cp.quest||town.snapshot().target!=='market')return false;
+  if(Object.entries(reward).some(([k,n])=>!['timber','stone','echo'].includes(k)||!Number.isSafeInteger(n)||n<1||n>3||cp.items[k]+n>99))return false;
+  for(const [k,n] of Object.entries(reward))cp.items[k]+=n;
+  const verify=createSettlement();if(!verify.restore(cp))throw Error('Invalid wilderness credit');
+  if(write.run(sequence,JSON.stringify(cp),id).changes!==1)throw Error('Missing settlement player');
+  return true;
+ }
+ return {view,command,contributeWaystone,creditWilderness};
 }
 module.exports={init};

@@ -4,7 +4,7 @@
 const http=require('node:http'),fs=require('node:fs'),crypto=require('node:crypto');
 const {DatabaseSync}=require('node:sqlite');
 const profile=require('./profile.cjs'), settlement=require('./settlement.cjs'), social=require('./social.cjs');
-const expedition=require('./expedition_rewards.cjs'),wilderness=require('./wilderness_gateway.cjs');
+const expedition=require('./expedition_rewards.cjs'),wilderness=require('./wilderness_gateway.cjs'),economy=require('./wilderness_economy.cjs');
 const MAX_TICKS=10000, MAX_BODY=512, VERSION=2;
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const token=()=>crypto.randomBytes(32).toString('base64url');
@@ -32,7 +32,7 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true,previewPat
   try{lock.exec('BEGIN IMMEDIATE');}catch(e){throw Error('Party database already has a writer: '+e.message);}
   db=new DatabaseSync(canonical);db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=3000; PRAGMA foreign_keys=ON;');
   if(db.prepare('SELECT count(*) AS n FROM players').get().n!==2)throw Error('Provision two players before starting.');
-  profile.init(db);
+  profile.init(db);economy.init(db);
   const town=settlement.init(db), community=social.init(db,town), trials=expedition.service(db,actionTrial),wild=wilderness.service(db,actionTrial);
   const bytes=fs.readFileSync(wasmPath), signature=VERSION+':'+hash(bytes);
   db.prepare('INSERT OR IGNORE INTO meta VALUES (?,?)').run('rules',signature);
@@ -82,17 +82,22 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true,previewPat
       if(!player)return fail(res,401,'unauthorized');const id=player.id;
       if(req.method==='GET'&&req.url==='/social')return send(res,200,{self:id,...community.view(id)});
       if(req.method==='GET'&&req.url==='/settlement')return send(res,200,{self:id,...town.view(id)});
+      if(req.method==='GET'&&req.url==='/wilderness/economy')return send(res,200,{self:id,economy:economy.view(db,id)});
       if(req.method==='GET'&&req.url==='/expedition')return send(res,200,{self:id,...trials.view(id),bridge:wild.enabled,progress:wild.view(id)});
       if(req.method==='GET'&&['/wilderness/layout','/wilderness/state'].includes(req.url)){
         if(req.headers.host!==localOrigin.slice(7))return fail(res,403,'loopback host required');
         const r=await wild.request(id,req.url.slice(11));return send(res,r.status,r.data);
       }
       if(req.method==='GET'&&req.url==='/state')return send(res,200,snapshot(id));
-      if(req.method!=='POST'||!['/action','/profile','/settlement','/social','/expedition','/wilderness/input','/wilderness/sync'].includes(req.url))return fail(res,404,'unknown route');
+      if(req.method!=='POST'||!['/action','/profile','/settlement','/social','/expedition','/wilderness/input','/wilderness/sync','/wilderness/economy'].includes(req.url))return fail(res,404,'unknown route');
       if(req.headers['content-type']!=='application/json')return fail(res,415,'JSON required');
       let size=0,buf=[];for await(const chunk of req){size+=chunk.length;if(size>(req.url==='/social'?2048:MAX_BODY)){fail(res,413,'body too large');return;}buf.push(chunk);}
       if(closing||halted)return fail(res,503,'zone unavailable');
       let cmd;try{cmd=JSON.parse(Buffer.concat(buf).toString('utf8'));}catch{return fail(res,400,'invalid JSON');}
+      if(req.url==='/wilderness/economy'){
+        if(req.headers.host!==localOrigin.slice(7))return fail(res,403,'loopback host required');
+        const {status,...result}=economy.command(db,town,id,cmd);return send(res,status,{self:id,...result});
+      }
       if(req.url==='/wilderness/sync'){
         if(req.headers.host!==localOrigin.slice(7))return fail(res,403,'loopback host required');
         if(!cmd||Object.keys(cmd).join(',')!=='action'||cmd.action!=='sync')return fail(res,400,'invalid wilderness sync');
