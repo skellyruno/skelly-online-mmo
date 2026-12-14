@@ -37,6 +37,10 @@ jobs:
         run: python server/test_action_zone.py build/Release/action_zone.dll build/Release/action_online_tests.exe
       - if: runner.os == 'Windows'
         run: python server/test_entity_delta.py build/Release/action_zone.dll
+      - if: runner.os == 'Linux'
+        run: python3 tests/test_expedition_transport.py build/libaction_zone.so
+      - if: runner.os == 'Windows'
+        run: python tests/test_expedition_transport.py build/Release/action_zone.dll
       - run: python server/test_spatial_grid.py
   network-and-wasm:
     runs-on: ubuntu-24.04

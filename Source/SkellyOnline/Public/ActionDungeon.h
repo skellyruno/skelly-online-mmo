@@ -26,13 +26,29 @@ struct Layout {
     }
 };
 inline Layout defaultLayout(){Layout m;m.width=25;m.height=19;m.spawn={3,9};m.guardian={20,9};m.objectives={{{5,3},{12,15},{18,3}}};for(int y=1;y<m.height-1;++y)for(int x=1;x<m.width-1;++x)m.floor[std::size_t(y*maxSide+x)]=!(x==11&&y>=5&&y<=13&&y!=9)&&!(x==16&&y>=3&&y<=6);return m;}
+// Optional authored expedition; original campaign layout and protocol are unchanged.
+inline Layout expeditionLayout(){
+    Layout m;m.width=31;m.height=23;m.spawn={3,11};m.guardian={27,17};
+    m.objectives={{{7,5},{15,17},{25,5}}};m.guardianHP=420;
+    for(int y=1;y<m.height-1;++y)for(int x=1;x<m.width-1;++x){
+        const bool partition=(x==10&&y!=10&&y!=11&&y!=12)||(x==20&&y!=10&&y!=11&&y!=12);
+        const bool pillar=(x==5||x==14||x==24)&&(y==8||y==14);
+        // Distinct chamber footprints: ruined alcoves, a chapel aisle, archive shelves.
+        const bool ruin=x<=3&&y<=3;
+        const bool chapel=(y==7||y==15)&&((x>=12&&x<=13)||(x>=17&&x<=18));
+        const bool archive=(x==22||x==28)&&y>=3&&y<=7;
+        m.floor[std::size_t(y*maxSide+x)]=!partition&&!pillar&&!ruin&&!chapel&&!archive;
+    }return m;
+}
 inline Vec centre(Vec p){return {p.x*cell,p.y*cell};}
 inline int index(int x){return (x+cell/2)/cell;}
 struct Input {int x=0,y=0;bool strike=false,dodge=false,interact=false,waltz=false;};
 struct Hero {Vec pos{};int hp=100,pulse=100;unsigned shards=0,cooldown=0,invulnerable=0,waltzReady=0;bool contributed=false;};
 struct Boss {Vec pos{},warning{};int hp=0,maxHP=0,phase=1,warningPhase=1;unsigned telegraph=0,recovery=0;int target=-1;};
+enum class GuardState : unsigned { idle, chase, windup, recovery, returning, dead };
+struct Guard {Vec pos{},home{},warning{};int hp=0,maxHP=0,damage=0,range=0,target=-1;unsigned timer=0;GuardState state=GuardState::idle;};
 class Dungeon {
-    Layout map_; std::array<Hero,2> heroes_{};Boss boss_{};unsigned count_=1;std::uint64_t ticks_=0;unsigned waltzCooldown_=0,waltzes_=0;bool victory_=false;
+    Layout map_; std::array<Hero,2> heroes_{};Boss boss_{};unsigned count_=1;std::uint64_t ticks_=0;unsigned waltzCooldown_=0,waltzes_=0;bool victory_=false,expedition_=false; std::array<Guard,3> guards_{};
     bool clear(Vec p)const{
         if(p.x < -cell/2+radius || p.y < -cell/2+radius || p.x >= map_.width*cell-cell/2-radius || p.y >= map_.height*cell-cell/2-radius)return false;
         return map_.open(index(p.x-radius),index(p.y-radius))&&map_.open(index(p.x+radius),index(p.y-radius))&&map_.open(index(p.x-radius),index(p.y+radius))&&map_.open(index(p.x+radius),index(p.y+radius));
@@ -40,11 +56,61 @@ class Dungeon {
     bool sight(Vec a,Vec b)const{const int n=std::max(std::abs(b.x-a.x),std::abs(b.y-a.y))/20+1;for(int i=0;i<=n;++i){Vec p{a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n};if(!map_.open(index(p.x),index(p.y)))return false;}return true;}
     void move(Vec& p,int x,int y){Vec next{p.x+x,p.y};if(clear(next))p=next;next={p.x,p.y+y};if(clear(next))p=next;}
     void damage(Hero& h,int amount){if(!h.invulnerable)h.hp=std::max(0,h.hp-amount);}
+    // State machine adapted from SimonDev's MIT WorldAIClient (see THIRD_PARTY).
+    // Use bounded grid navigation when line-of-sight is blocked, not client positions.
+    Vec nextCell(Vec from,Vec to) const {
+        const Vec a{index(from.x),index(from.y)},b{index(to.x),index(to.y)};
+        if(equal(a,b)||!map_.open(a.x,a.y)||!map_.open(b.x,b.y))return to;
+        std::array<int,maxSide*maxSide> prev{};prev.fill(-1);
+        std::array<Vec,maxSide*maxSide> q{};std::size_t head=0,tail=0;
+        auto key=[](Vec p){return p.y*maxSide+p.x;};
+        q[tail++]=a;prev[std::size_t(key(a))]=key(a);
+        constexpr std::array<Vec,4> dirs{{{1,0},{0,1},{-1,0},{0,-1}}};
+        while(head<tail&&prev[std::size_t(key(b))]<0){const auto p=q[head++];for(auto d:dirs){Vec n{p.x+d.x,p.y+d.y};if(map_.open(n.x,n.y)&&prev[std::size_t(key(n))]<0){prev[std::size_t(key(n))]=key(p);q[tail++]=n;}}}
+        int k=key(b);if(prev[std::size_t(k)]<0)return from;
+        while(prev[std::size_t(k)]!=key(a))k=prev[std::size_t(k)];
+        return centre({k%maxSide,k/maxSide});
+    }
+    void approach(Vec& p,Vec goal,int speed){
+        const Vec target=sight(p,goal)?goal:nextCell(p,goal);
+        const int dx=target.x-p.x,dy=target.y-p.y,step=dx&&dy?speed*7/10:speed;
+        move(p,std::clamp(dx,-step,step),std::clamp(dy,-step,step));
+    }
+    void updateGuards(){
+        if(!expedition_)return;
+        for(auto& g:guards_){
+            if(!g.hp)continue;
+            if(g.state==GuardState::windup){if(g.timer&&--g.timer==0){
+                for(unsigned i=0;i<count_;++i)if(heroes_[i].hp&&dist2(heroes_[i].pos,g.warning)<=std::int64_t(g.range)*g.range&&sight(g.pos,heroes_[i].pos))damage(heroes_[i],g.damage);
+                g.state=GuardState::recovery;g.timer=20;g.target=-1;}continue;}
+            if(g.state==GuardState::recovery){if(g.timer&&--g.timer==0)g.state=GuardState::idle;continue;}
+            if(dist2(g.pos,g.home)>1200*1200)g.state=GuardState::returning;
+            if(g.state==GuardState::returning){approach(g.pos,g.home,12);if(equal(g.pos,g.home))g.state=GuardState::idle;continue;}
+            std::int64_t best=(g.state==GuardState::chase?1450*1450:850*850);int who=-1;
+            for(unsigned i=0;i<count_;++i){const auto& h=heroes_[i];auto d=dist2(h.pos,g.pos);if(h.hp&&d<best&&dist2(h.pos,g.home)<=1200*1200){best=d;who=int(i);}}
+            if(who<0){g.target=-1;if(!equal(g.pos,g.home)){g.state=GuardState::returning;}else g.state=GuardState::idle;continue;}
+            const auto target=heroes_[std::size_t(who)].pos;g.target=who;
+            if(best<=std::int64_t(g.range)*g.range&&sight(g.pos,target)){g.state=GuardState::windup;g.warning=target;g.timer=14;continue;}
+            g.state=GuardState::chase;approach(g.pos,target,8);
+        }
+    }
+    bool strikeGuard(Hero& h){
+        if(!expedition_)return false;
+        std::int64_t best=420*420+1;int target=-1;
+        for(unsigned j=0;j<guards_.size();++j){const auto& g=guards_[j];auto d=dist2(h.pos,g.pos);if(g.hp&&d<best&&sight(h.pos,g.pos)){best=d;target=int(j);}}
+        if(target<0)return false;
+        auto& g=guards_[std::size_t(target)];g.hp=std::max(0,g.hp-24);h.pulse-=6;h.cooldown=10;h.contributed=true;
+        if(!g.hp){g.state=GuardState::dead;g.timer=0;g.target=-1;}return true;
+    }
     bool ready(const Hero& h)const{return h.hp>0&&h.shards==7;}
     void hit(Hero& h,int d){h.contributed=true;boss_.hp=std::max(0,boss_.hp-d);if(!boss_.hp){victory_=true;boss_.telegraph=0;boss_.target=-1;}else boss_.phase=boss_.hp*3<=boss_.maxHP?3:boss_.hp*3<=boss_.maxHP*2?2:1;}
 public:
     explicit Dungeon(unsigned players=1):Dungeon(defaultLayout(),players){}
-    Dungeon(const Layout& m,unsigned players=1):map_(m.valid()?m:defaultLayout()),count_(std::clamp(players,1u,2u)){for(auto& h:heroes_)h.pos=centre(map_.spawn);boss_.pos=centre(map_.guardian);boss_.hp=boss_.maxHP=map_.guardianHP;}
+    Dungeon(const Layout& m,unsigned players=1,bool expedition=false):map_(m.valid()?m:defaultLayout()),count_(std::clamp(players,1u,2u)),expedition_(expedition){for(auto& h:heroes_)h.pos=centre(map_.spawn);boss_.pos=centre(map_.guardian);boss_.hp=boss_.maxHP=map_.guardianHP;
+        if(expedition_)for(unsigned j=0;j<guards_.size();++j){auto& g=guards_[j];g.home=g.pos=centre(map_.objectives[j]);g.hp=g.maxHP=72+int(j)*24;g.damage=10+int(j)*3;g.range=160+int(j)*45;}
+    }
+    unsigned players()const{return count_;}bool expedition()const{return expedition_;}const std::array<Guard,3>& guards()const{return guards_;}
+    unsigned guardsDefeated()const{unsigned n=0;if(expedition_)for(const auto& g:guards_)if(!g.hp)++n;return n;}
     const Layout& layout()const{return map_;} const Hero& hero(unsigned i)const{return heroes_.at(i);}const Boss& boss()const{return boss_;} bool victory()const{return victory_;} unsigned waltzes()const{return waltzes_;}std::uint64_t ticks()const{return ticks_;}
     int reward(unsigned i)const{return i<count_&&victory_&&heroes_[i].contributed?1:0;}
     bool walkable(Vec p)const{return clear(p);}
@@ -58,12 +124,17 @@ public:
             int x=std::clamp(in.x,-1,1),y=std::clamp(in.y,-1,1);int speed=x&&y?11:16;
             if(in.dodge&&!h.invulnerable&&h.pulse>=10){h.pulse-=10;h.invulnerable=9;speed*=3;}
             move(h.pos,x*speed,y*speed);
-            if(in.interact)for(unsigned j=0;j<3;++j)if(dist2(h.pos,centre(map_.objectives[j]))<=130*130)h.shards|=1u<<j;
+            if(in.interact){
+                if(expedition_&&dist2(h.pos,centre(map_.spawn))<=130*130){h.hp=100;h.pulse=100;}
+                for(unsigned j=0;j<3;++j)if((!expedition_||!guards_[j].hp)&&dist2(h.pos,centre(map_.objectives[j]))<=130*130)h.shards|=1u<<j;
+            }
+            if(in.strike&&!h.cooldown&&h.pulse>=6&&strikeGuard(h))continue;
             if(!ready(h)||victory_)continue;
             if(in.strike&&!h.cooldown&&h.pulse>=6&&dist2(h.pos,boss_.pos)<=420*420&&sight(h.pos,boss_.pos)){h.pulse-=6;h.cooldown=10;hit(h,24);}
             if(in.waltz&&count_==2&&h.pulse>=15&&!waltzCooldown_)h.waltzReady=20;
         }
         if(victory_)return;
+        updateGuards();
         if(count_==2&&!waltzCooldown_&&ready(heroes_[0])&&ready(heroes_[1])&&heroes_[0].waltzReady&&heroes_[1].waltzReady&&heroes_[0].pulse>=15&&heroes_[1].pulse>=15&&dist2(heroes_[0].pos,heroes_[1].pos)<=600*600&&dist2(heroes_[0].pos,boss_.pos)<=650*650&&dist2(heroes_[1].pos,boss_.pos)<=650*650&&sight(heroes_[0].pos,boss_.pos)&&sight(heroes_[1].pos,boss_.pos)){
             for(auto& h:heroes_){h.waltzReady=0;h.pulse-=15;h.hp=std::min(100,h.hp+15);h.contributed=true;}++waltzes_;waltzCooldown_=120;hit(heroes_[0],55);if(victory_)return;
         }

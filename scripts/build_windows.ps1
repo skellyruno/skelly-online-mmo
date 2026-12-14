@@ -54,4 +54,8 @@ $ActionLog=Join-Path $SmokeDir ('action-'+[guid]::NewGuid().ToString()+'.log')
 $ActionSmoke=Start-Process -FilePath $Exe.FullName -WorkingDirectory $Exe.DirectoryName -ArgumentList @('-nullrhi','-nosound','-unattended','-nosplash','-SkellyActionSmoke',"-abslog=`"$ActionLog`"") -PassThru
 if (!$ActionSmoke.WaitForExit(120000)) {Stop-Process -Id $ActionSmoke.Id -Force;throw 'Packaged action dungeon smoke timed out'}
 if ($ActionSmoke.ExitCode -ne 0 -or !(Test-Path $ActionLog) -or !(Select-String -LiteralPath $ActionLog -SimpleMatch 'SKELLY_NATIVE_ACTION_SMOKE_PASS phases=3 waltzes=1 rewards=2' -Quiet)) {throw "Packaged action dungeon smoke failed: $ActionLog"}
-Write-Host "Package generated and both headless smoke tests passed: $($Exe.FullName). Physical graphics and interactive input still require validation."
+$ExpeditionLog=Join-Path $SmokeDir ('expedition-'+[guid]::NewGuid().ToString()+'.log')
+$ExpeditionSmoke=Start-Process -FilePath $Exe.FullName -WorkingDirectory $Exe.DirectoryName -ArgumentList @('-nullrhi','-nosound','-unattended','-nosplash','-SkellyExpeditionSmoke',"-abslog=`"$ExpeditionLog`"") -PassThru
+if (!$ExpeditionSmoke.WaitForExit(120000)) {Stop-Process -Id $ExpeditionSmoke.Id -Force;throw 'Packaged expedition smoke timed out'}
+if ($ExpeditionSmoke.ExitCode -ne 0 -or !(Test-Path $ExpeditionLog) -or !(Select-String -LiteralPath $ExpeditionLog -SimpleMatch 'SKELLY_NATIVE_EXPEDITION_SMOKE_PASS guards=3 phases=3' -Quiet)) {throw "Packaged expedition smoke failed: $ExpeditionLog"}
+Write-Host "Package generated and all three headless smoke tests passed: $($Exe.FullName). Physical graphics and interactive input still require validation."

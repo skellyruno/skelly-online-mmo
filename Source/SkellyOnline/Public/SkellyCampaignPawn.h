@@ -38,6 +38,8 @@ public:
     bool IsActionMode() const {return bActionMode;}
     bool IsActionDuo() const {return bActionDuo;}
     bool IsActionOnline() const {return bActionOnline;}
+    bool IsExpedition() const {return bExpedition;}
+    unsigned ExpeditionGuardsDefeated() const {return ActionRun.guardsDefeated();}
     bool ActionReady() const;
     FString ActionStatus() const;
     skelly::action::Hero ActionHero(unsigned I) const;
@@ -69,16 +71,18 @@ private:
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Guardian;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Warning;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Keeper;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> WardenHeads;
     UPROPERTY() TObjectPtr<USpringArmComponent> Arm;
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
     UPROPERTY() TObjectPtr<UPointLightComponent> Light;
+    UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> ExpeditionLights;
     UPROPERTY() TObjectPtr<UMaterialInterface> BaseMaterial;
     skelly::slice::CampaignSave Session;
     int32 SaveSlot=-1;
     std::size_t LastSavedCount=0;
     bool bSmokeMode=false;
     bool bOnlineMode=false;
-    bool bActionMode=false, bActionDuo=false, bActionOnline=false, bActionSceneReady=false;
+    bool bActionMode=false, bActionDuo=false, bActionOnline=false, bActionSceneReady=false, bExpedition=false;
     TSharedPtr<FSkellyActionClient> ActionClient;
     int32 ShownActionTick=-1;
     void TickActionOnline(float Delta);
