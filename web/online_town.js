@@ -130,8 +130,8 @@ function installOnlineTown(api,transport=null){
   }
   if(economyNotice)contents.append(el('p',economyNotice,'journal-note'));
  }
- let ritualState=null,ritualBusy=false,ritualNotice='',ritualPolling=false,ritualScene=null,ritualHost=null,ritualSceneId=null,lastRitualEvent='';
- function disposeRitualScene(){ritualScene?.dispose();ritualScene=null;ritualHost?.remove();ritualHost=null;ritualSceneId=null;lastRitualEvent='';}
+ let ritualState=null,ritualBusy=false,ritualNotice='',ritualPolling=false,ritualScene=null,ritualHost=null,ritualSceneId=null,lastRitualEvent='',ritualPlayUntil=0,ritualPlayTimer=null;
+ function disposeRitualScene(){clearTimeout(ritualPlayTimer);ritualPlayUntil=0;ritualScene?.dispose();ritualScene=null;ritualHost?.remove();ritualHost=null;ritualSceneId=null;lastRitualEvent='';}
  async function ritualRequest(action,extra={}){
   if(!active||!connected||ritualBusy||ritualPolling)return;const g=generation;ritualBusy=true;ritualNotice='';renderKey='';refresh();
   try{const v=await request('/ritual',action?{action,sequence:(ritualState?.character?.seq||0)+1,...extra}:null);if(g!==generation||v.self!==town.self)return;ritualState=v.ritual;}
@@ -157,7 +157,7 @@ function installOnlineTown(api,transport=null){
    }else contents.append(ritualHost);
    ritualScene.update({chapter:9,ritual:r,expedition:true,resonant:false,width:13,height:11,tiles:Array(143).fill(1),x:6,z:7.3,ex:6,ez:2.5,enemyHp:r.enemy.hp,mask:7,target:-1,guards:[],markers:[],peers:[],worldClock:{minute:1320,phase:'night',weather:'clear'}});
    const key=r.id+':'+r.round+':'+r.status;
-   if(r.events.length&&key!==lastRitualEvent&&!matchMedia('(prefers-reduced-motion: reduce)').matches)ritualScene.animate(7);
+   if(r.events.length&&key!==lastRitualEvent&&!matchMedia('(prefers-reduced-motion: reduce)').matches){ritualScene.animate(7);ritualPlayUntil=performance.now()+r.events.filter(e=>e.type!=='pass').length*1450;clearTimeout(ritualPlayTimer);ritualPlayTimer=setTimeout(()=>{renderKey='';refresh();},Math.max(0,ritualPlayUntil-performance.now())+20);}
    lastRitualEvent=key;
   }catch{disposeRitualScene();contents.append(el('p','3D rendering unavailable. Battle controls remain usable.'));}
   line(r.enemy.name,r.enemy.hp+' / '+r.enemy.maxHp+' vitality');
@@ -190,14 +190,15 @@ function installOnlineTown(api,transport=null){
    return;
   }
   line('Ritual',v.stages[r.stage].name+' · '+r.status);ritualArena(r);
-  const me=r.players.find(a=>a.id===town.self);
-  for(const a of r.players)line('Returned '+(a.id+1),a.hp+' / '+a.maxHp+' HP · '+a.resonance+' resonance'+(a.ready?' · Ready':''));
+  const me=r.players.find(a=>a.id===town.self),playing=performance.now()<ritualPlayUntil;
+  for(const a of r.players)line('Returned '+(a.id+1),a.hp+' / '+a.maxHp+' HP · '+a.resonance+' resonance (+'+(a.regen||1)+'/round)'+(a.ready?' · Ready':''));
   for(const e of r.events)contents.append(el('p',(e.art||'Pass')+(e.amount===undefined?'':' · '+e.amount),'journal-note'));
   if(r.status==='active'){
+   if(playing)contents.append(el('p','Resolving the last round…','journal-note'));
    line('Round',r.round+' · '+(r.round%3===0?'Heavy enemy attack incoming':'Enemy preparing'));
    const target=el('select');target.setAttribute('aria-label','Friendly art target');for(const a of r.players.filter(a=>a.hp>0)){const o=el('option','Returned '+(a.id+1));o.value=a.id;o.selected=a.id===town.self;target.append(o);}contents.append(target);
-   for(const id of me.hand||[]){const a=v.arts[id],b=button(a.name+' · '+a.cost+' resonance · '+a.kind+' '+a.power,()=>ritualRequest('cast',{art:id,room:r.id,round:r.round,target:['heal','ward','bless'].includes(a.kind)?Number(target.value):-1}),locked||me.ready||!me.hp||me.resonance<a.cost);Object.assign(b.style,{border:'1px solid #71856d',borderRadius:'7px',padding:'11px',textAlign:'left',minHeight:'44px',background:'#172a24'});}
-   button('Pass turn',()=>ritualRequest('cast',{art:'pass',room:r.id,round:r.round,target:-1}),locked||me.ready||!me.hp);
+   for(const id of me.hand||[]){const a=v.arts[id],b=button(a.name+' · '+a.cost+' resonance · '+a.kind+' '+a.power,()=>ritualRequest('cast',{art:id,room:r.id,round:r.round,target:['heal','ward','bless'].includes(a.kind)?Number(target.value):-1}),locked||playing||me.ready||!me.hp||me.resonance<a.cost);Object.assign(b.style,{border:'1px solid #71856d',borderRadius:'7px',padding:'11px',textAlign:'left',minHeight:'44px',background:'#172a24'});}
+   button('Pass turn',()=>ritualRequest('cast',{art:'pass',room:r.id,round:r.round,target:-1}),locked||playing||me.ready||!me.hp);
   }
   if(r.status==='waiting')contents.append(el('p','Other Returned must choose the same trial and accept the invitation.'));
   button(['active','waiting'].includes(r.status)?'Abandon trial':'Return from trial',()=>ritualRequest('leave'),locked);

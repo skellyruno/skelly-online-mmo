@@ -18,7 +18,7 @@ const ADVANCED={necromancy:['grave-host','Grave Host',3,'drain',70],celestial:['
 for(const [id,name,cost,kind,power] of Object.values(ADVANCED))ARTS[id]={id,name,cost,kind,power};
 const allowed=p=>[...COMMON.map(a=>a[0]),...PATHS[p.path].arts.filter((_,i)=>i<2||p.stage>=1).map(a=>a[0]),...(p.academy?.graduated?[ADVANCED[p.path][0]]:[])];
 const fresh=(id,path)=>({id,path,stage:0,xp:0,deck:['pulse','mend','ward','focus',...PATHS[path].arts.slice(0,2).map(a=>a[0])],room:null,seq:0});
-function actor(p){return {id:p.id,path:p.path,name:p.academy?.name||'Returned '+(p.id+1),robe:p.academy?.robe||'ash',hp:p.stage>=3?220+(p.stage-3)*20:120,maxHp:p.stage>=3?220+(p.stage-3)*20:120,resonance:2,ward:0,bless:0,deck:[...p.deck],hand:p.deck.slice(0,4),draw:p.deck.slice(4),choice:null,casts:0};}
+function actor(p){return {id:p.id,path:p.path,name:p.academy?.name||'Returned '+(p.id+1),robe:p.academy?.robe||'ash',hp:p.academy?[120,155,190,230,270,310][p.stage]:120,maxHp:p.academy?[120,155,190,230,270,310][p.stage]:120,regen:p.academy&&p.stage>=1?2:1,resonance:2,ward:0,bless:0,deck:[...p.deck],hand:p.deck.slice(0,4),draw:p.deck.slice(4),choice:null,casts:0};}
 function encounter(p,mode){
  const stage=p.stage,e=STAGES[stage];return {id:crypto.randomUUID(),mode,stage,status:mode==='duo'?'waiting':'active',round:1,players:[actor(p)],enemy:{name:e.enemy,hp:e.hp,maxHp:e.hp,curse:0},events:[],rewarded:false};
 }
@@ -54,7 +54,7 @@ function resolve(r){
   }
   if(!r.players.some(a=>a.hp>0)||r.round>=60)r.status='defeat';
  }
- r.events=log;if(r.status==='active'){r.round++;for(const a of r.players)if(a.hp)a.resonance=Math.min(7,a.resonance+1);}
+ r.events=log;if(r.status==='active'){r.round++;for(const a of r.players)if(a.hp)a.resonance=Math.min(7,a.resonance+(a.regen||1));}
 }
 function init(db,town=null){
  db.exec(`CREATE TABLE IF NOT EXISTS ritual_characters_v1(player INTEGER PRIMARY KEY REFERENCES players(id),data TEXT NOT NULL);
@@ -65,7 +65,7 @@ function init(db,town=null){
  const save=r=>db.prepare('INSERT INTO ritual_rooms_v1 VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(r.id,JSON.stringify(r));
  function view(id){
   const p=get(id),r=p?.room?room(p.room):null,other=get(1-id),invite=other?.room?room(other.room):null;
-  const visible=r?{...r,players:r.players.map(a=>a.id===id?{...a,deck:undefined,draw:undefined,choice:undefined,ready:!!a.choice}:{id:a.id,path:a.path,name:a.name,robe:a.robe,hp:a.hp,maxHp:a.maxHp,resonance:a.resonance,ready:!!a.choice})}:null;
+  const visible=r?{...r,players:r.players.map(a=>a.id===id?{...a,deck:undefined,draw:undefined,choice:undefined,ready:!!a.choice}:{id:a.id,path:a.path,name:a.name,robe:a.robe,hp:a.hp,maxHp:a.maxHp,regen:a.regen||1,resonance:a.resonance,ready:!!a.choice})}:null;
   return {character:p,academy:{sites:academy.SITES,robes:academy.ROBES,objective:academy.objective(p),master:p?academy.MASTERS[p.path]:null},paths:Object.fromEntries(Object.entries(PATHS).map(([k,v])=>[k,v.name])),arts:ARTS,unlocked:p?allowed(p):[],stages:STAGES,encounter:visible,invite:!p?.room&&invite?.status==='waiting'&&invite.stage===p?.stage?{id:invite.id,stage:invite.stage}:null};
  }
  function command(id,c){

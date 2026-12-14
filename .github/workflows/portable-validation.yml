@@ -93,6 +93,7 @@ jobs:
       - run: node server/test_ritual_combat.cjs
       - run: node server/test_academy.cjs
       - run: node server/test_city_regions.cjs
+      - run: node server/test_campaign_balance.cjs
       - run: node server/test_ritual_http.cjs build/zone.wasm
       - run: node server/test_settlement.cjs build/zone.wasm
       - run: node server/test_social.cjs build/zone.wasm

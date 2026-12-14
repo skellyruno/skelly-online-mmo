@@ -280,8 +280,8 @@ function createWorld3D(canvas, assets, art={},forceSoftware=false) {
     sceneLamps=[];
     for(const n of s.sites){ring(out,n.x,n.z,.60,accent);if(n.role==='trial'||n.role==='district-exit'){archMasonry(out,n.x,n.z-.45,.95,.75,.72);crystal(out,n.x,.2,n.z-.4,.14,.48,accent);}else{for(const d of [-1,1]){box(out,n.x+d*.65,.35,n.z-.45,.21,.7,.21,trim);crystal(out,n.x+d*.65,.8,n.z-.45,.08,.22,accent);}}sceneLamps.push([n.x,1,n.z,accent]);}
     if(hall){for(let r of [1.5,2.1,2.5])ring(out,9,6,r,accent);for(let j=0;j<7;j++){const a=j*Math.PI*2/7;crystal(out,9+Math.cos(a)*2.5,.08,6+Math.sin(a)*2.5,.06,.17,accent);}}
-    if(archive){box(out,8,.52,3.6,1.0,1.0,.65,trim);crystal(out,8,1.1,3.6,.14,.25,accent);}
-    if(s.district==='crypt'){for(let x of [2,16])for(let z of [4,8,12]){box(out,x,.26,z,.85,.52,1.3,stone);box(out,x,.57,z,.97,.11,1.39,trim);}}
+    if(archive){ring(out,8,3.6,.55,accent);crystal(out,8,1.1,3.6,.14,.25,accent);}
+    if(s.district==='crypt'){for(let x of [0,18])for(let z of [4,8,12]){box(out,x,.26,z,.85,.52,1.3,stone);box(out,x,.57,z,.97,.11,1.39,trim);}}
   }
   function ritualScene(out,s){
     const c=rgb(102,139,115),p=rgb(54,68,69),edge=rgb(34,46,48);

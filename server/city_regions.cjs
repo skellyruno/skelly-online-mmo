@@ -27,7 +27,8 @@ const REGIONS={
  ]}
 };
 const entry=Object.fromEntries(Object.entries(REGIONS).map(([k,r])=>[r.entrance,k]));
-function tiles(r){return Array.from({length:r.width*r.height},(_,i)=>{const x=i%r.width,z=Math.floor(i/r.width);return +(x>0&&z>0&&x<r.width-1&&z<r.height-1&&!r.blocks.some(([a,b])=>a===x&&b===z));});}
+const tileCache=new WeakMap();
+function tiles(r){if(tileCache.has(r))return tileCache.get(r);const result=Array.from({length:r.width*r.height},(_,i)=>{const x=i%r.width,z=Math.floor(i/r.width);return +(x>0&&z>0&&x<r.width-1&&z<r.height-1&&!r.blocks.some(([a,b])=>a===x&&b===z));});tileCache.set(r,Object.freeze(result));return result;}
 function clear(r,x,z){const t=tiles(r);return [-.18,.18].every(dx=>[-.18,.18].every(dz=>{const a=Math.round(x+dx),b=Math.round(z+dz);return a>=0&&b>=0&&a<r.width&&b<r.height&&t[b*r.width+a];}));}
 function init(db){
  db.exec('CREATE TABLE IF NOT EXISTS city_region_v1(player INTEGER PRIMARY KEY REFERENCES players(id),region TEXT NOT NULL,x REAL NOT NULL,z REAL NOT NULL,ticks INTEGER NOT NULL CHECK(ticks>=0));');
