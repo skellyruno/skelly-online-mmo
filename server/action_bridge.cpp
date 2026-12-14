@@ -1,5 +1,6 @@
 // C ABI for the existing continuous-action simulation. Server-only, one party per handle.
 #include "ActionDungeon.h"
+#include "ExpeditionCultivation.h"
 #if !defined(__wasm__)
 #include <new>
 #endif
@@ -65,4 +66,12 @@ SK_API int expedition_guards(void* p,int* out,int count){
     for(unsigned j=0;j<3;++j){const auto& g=d.guards()[j];int* a=out+10*j;
         a[0]=g.pos.x;a[1]=g.pos.y;a[2]=g.hp;a[3]=g.maxHP;a[4]=int(g.state);a[5]=int(g.timer);a[6]=g.warning.x;a[7]=g.warning.y;a[8]=g.range;a[9]=g.target;
     }return 1;
+}
+
+// Additive local view; the original network snapshot stays byte-for-byte unchanged.
+SK_API int expedition_cultivation(void* p,int* out,int count){
+    if(!p||!out||count!=8||!static_cast<Dungeon*>(p)->resonant())return 0;
+    const auto s=skelly::expeditionCultivation(*static_cast<Dungeon*>(p));
+    out[0]=s.realm;out[1]=s.level;out[2]=s.spiritualQi;out[3]=skelly::qi_required_for_next_level(s);
+    out[4]=s.masteryNotes;out[5]=s.relicsAttuned;out[6]=s.trialMask;out[7]=skelly::mastery_required_for_breakthrough(0);return 1;
 }

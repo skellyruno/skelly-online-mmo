@@ -7,6 +7,7 @@
 #include "ScoreMix.h"
 #include "ActionBuffer.h"
 #include "ActionDungeon.h"
+#include "ExpeditionCultivation.h"
 #include "SkellyCampaignPawn.generated.h"
 
 class UInstancedStaticMeshComponent;
@@ -40,6 +41,7 @@ public:
     bool IsActionOnline() const {return bActionOnline;}
     bool IsExpedition() const {return bExpedition;}
     bool IsResonant() const {return bExpedition&&ActionRun.resonant();}
+    skelly::CultivationState ExpeditionCultivation() const {return skelly::expeditionCultivation(ActionRun);}
     unsigned ExpeditionGuardsDefeated() const {return ActionRun.guardsDefeated();}
     bool ActionReady() const;
     FString ActionStatus() const;

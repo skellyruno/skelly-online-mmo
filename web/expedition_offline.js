@@ -4,7 +4,7 @@ async function createExpeditionOffline(encoded){
   const {instance}=await WebAssembly.instantiate(raw,{}), e=instance.exports;
   e.__wasm_call_ctors();let handle=e.expedition_resonant_create(),ptr=e.action_buffer();
   const read=(name,n)=>{if(e[name](handle,ptr,n)!==1)throw Error('Invalid expedition state');return Array.from(new Int32Array(e.memory.buffer,ptr,n))};
-  const state=()=>({state:read('action_snapshot',37),guards:read('expedition_guards',30),resonance:read('expedition_resonance',7)});
+  const state=()=>({state:read('action_snapshot',37),guards:read('expedition_guards',30),resonance:read('expedition_resonance',7),cultivation:read('expedition_cultivation',8)});
   const l=read('expedition_layout',10+31*23), b=state().state;
   return {layout:{width:l[0],height:l[1],spawn:l.slice(2,4),markers:[l.slice(4,6),l.slice(6,8),l.slice(8,10)],bossHome:[b[26]/200,b[27]/200],tiles:l.slice(10)},async send(path,v){
     if(path==='/step'){if(!Array.isArray(v)||v.length!==7||!v.every(Number.isInteger)||v.slice(0,2).some(x=>x< -1||x>1)||v.slice(2,6).some(x=>x<0||x>1)||v[6]<0||v[6]>4)throw Error('Invalid input');new Int32Array(e.memory.buffer,ptr,7).set(v);if(!e.expedition_resonant_step(handle,ptr))throw Error('Invalid action');}

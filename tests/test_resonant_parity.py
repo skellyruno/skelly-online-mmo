@@ -4,14 +4,14 @@ lib=C.CDLL(str(pathlib.Path(sys.argv[1]).resolve()))
 lib.expedition_resonant_create.restype=C.c_void_p
 lib.action_destroy.argtypes=[C.c_void_p];lib.action_destroy.restype=None
 lib.expedition_resonant_step.argtypes=[C.c_void_p,C.POINTER(C.c_int)];lib.expedition_resonant_step.restype=C.c_int
-for key in ('action_snapshot','expedition_guards','expedition_resonance','expedition_layout'):
+for key in ('action_snapshot','expedition_guards','expedition_resonance','expedition_layout','expedition_cultivation'):
     fn=getattr(lib,key);fn.argtypes=[C.c_void_p,C.POINTER(C.c_int),C.c_int];fn.restype=C.c_int
 h=lib.expedition_resonant_create();trace=[]
 def read(k,n):
     a=(C.c_int*n)();assert getattr(lib,k)(h,a,n);return list(a)
 def state():return read('action_snapshot',37)+read('expedition_guards',30)+read('expedition_resonance',7)
 def step(x=0,y=0,strike=0,dodge=0,interact=0,note=0):
-    v=[x,y,strike,dodge,interact,0,note];assert lib.expedition_resonant_step(h,(C.c_int*7)(*v));trace.append([v,state()])
+    v=[x,y,strike,dodge,interact,0,note];assert lib.expedition_resonant_step(h,(C.c_int*7)(*v));trace.append([v,state(),read('expedition_cultivation',8)])
 def combat(x=0,y=0,interact=0):
     v=state();g=v[37:67];dodge=(v[34]==1 or any(g[i+4]==2 and g[i+5]==1 for i in (0,10,20))) and not v[12];step(x,y,1,int(dodge),interact)
 def travel(x,y,strike=True):
@@ -30,7 +30,7 @@ def acquire(j):
         combat(interact=1)
     raise AssertionError('altar timeout')
 try:
-    initial=state();layout=read('expedition_layout',723)
+    initial=state();cultivation=read('expedition_cultivation',8);assert cultivation[:2]==[0,1];layout=read('expedition_layout',723)
     art([2,3,2]);assert state()[-1]==2
     art([1,2,3]);assert state()[-1]==4
     travel(7,11,False);travel(7,8,False);art([1,2,3]);assert state()[-2]==1
@@ -46,6 +46,7 @@ try:
         if v[1] or v[2]:break
         dx,dy=v[26]-v[6],v[27]-v[7];chase=dx*dx+dy*dy>400**2;combat((dx>0)-(dx<0) if chase else 0,(dy>0)-(dy<0) if chase else 0)
     assert state()[1]==1 and state()[15]==1 and state()[-2]==3
+    assert read('expedition_cultivation',8)[:2]==[1,1],read('expedition_cultivation',8)
     with tempfile.TemporaryDirectory() as tmp:
-        path=pathlib.Path(tmp)/'trace.json';path.write_text(json.dumps({'initial':initial,'layout':layout,'trace':trace}),encoding='utf-8');subprocess.run(['node',str(pathlib.Path(__file__).with_name('test_resonant_parity.cjs')),sys.argv[2],str(path)],check=True)
+        path=pathlib.Path(tmp)/'trace.json';path.write_text(json.dumps({'initial':initial,'cultivation':cultivation,'layout':layout,'trace':trace}),encoding='utf-8');subprocess.run(['node',str(pathlib.Path(__file__).with_name('test_resonant_parity.cjs')),sys.argv[2],str(path)],check=True)
 finally:lib.action_destroy(h)

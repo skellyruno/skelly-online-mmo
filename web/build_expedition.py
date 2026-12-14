@@ -13,7 +13,7 @@ if args.private_art_dir:
         art[key]='data:image/jpeg;base64,'+base64.b64encode(data).decode('ascii')
 with tempfile.TemporaryDirectory() as tmp:
     folder=pathlib.Path(tmp);wasm=args.wasm or folder/'expedition.wasm'
-    exports=['__wasm_call_ctors','action_buffer','expedition_resonant_create','expedition_resonant_step','action_snapshot','expedition_layout','expedition_guards','expedition_resonance']
+    exports=['__wasm_call_ctors','action_buffer','expedition_resonant_create','expedition_resonant_step','action_snapshot','expedition_layout','expedition_guards','expedition_resonance','expedition_cultivation']
     subprocess.run([args.clang,'--target=wasm32','-std=c++17','-O2','-ffreestanding','-fno-exceptions','-fno-rtti','-fno-builtin','-nostdlib','-I'+str(ROOT/'Source/SkellyOnline/Public'),str(ROOT/'server/action_bridge.cpp'),'-Wl,--no-entry','-Wl,-z,stack-size=262144',*['-Wl,--export='+x for x in exports],'-o',str(wasm)],check=True)
     models={}
     for path in generate(folder/'geometry').glob('*.obj'):

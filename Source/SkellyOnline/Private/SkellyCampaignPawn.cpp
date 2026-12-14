@@ -372,7 +372,9 @@ void ASkellyCampaignHUD::DrawHUD(){Super::DrawHUD();const auto* P=Cast<ASkellyCa
         DrawText(TEXT("WASD move | F strike | Space dodge | E interact | G Waltz"),FLinearColor(.85,.92,.85),24,Height-24,GEngine->GetSmallFont(),.9);
         if(P->IsExpedition())DrawText(FString::Printf(TEXT("Wardens %u/3 | E at sanctuary restores HP and Pulse"),P->ExpeditionGuardsDefeated()),FLinearColor(.85,.76,.5),24,118,GEngine->GetSmallFont(),.95);
         if(P->IsResonant()){
-            const float ArtY=Height-168;DrawRect(FLinearColor(.015,.025,.02,.88),12,ArtY,Panel,65);
+            const auto Cult=P->ExpeditionCultivation();
+            const float ArtY=Height-193;DrawRect(FLinearColor(.015,.025,.02,.88),12,ArtY,Panel,90);
+            DrawText(FString::Printf(TEXT("%s | Stage %d/9 | Mastery %d"),UTF8_TO_TCHAR(skelly::realm_name(Cult.realm)),int(Cult.level),int(Cult.masteryNotes)),FLinearColor(.75,.85,.72),24,ArtY+53,GEngine->GetSmallFont(),.85);
             DrawText(FString::Printf(TEXT("Resonance %u | Phrase %u | Arts %u"),H.resonance,H.phrase,H.artsCast),FLinearColor(.55,.95,.83),24,ArtY+6,GEngine->GetSmallFont(),.95);
             DrawText(TEXT("1 2 3 Echo | 2 3 2 Ward | 3 1 4 Runa"),FLinearColor(.85,.92,.85),24,ArtY+29,GEngine->GetSmallFont(),.85);
         }
