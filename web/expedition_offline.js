@@ -19,7 +19,7 @@ function ritualVoiceSpec(e){
   'storm-phoenix':[196,294,440,'triangle',1.65],'iron-colossus':[46,69,92,'triangle',.45],
   'mirror-wraith':[174,233,349,'sine',.68],'choir-of-echoes':[146.83,174.61,220,'sine',1.01]
  }[e.artId];const fallback={attack:[110,165,220,'triangle',.55],drain:[82,123,164,'sine',.5],heal:[220,330,440,'sine',1.3],ward:[146,220,293,'triangle',.95],bless:[174,261,349,'sine',1.22],curse:[73,109,146,'triangle',.52],enemy:[58,87,116,'triangle',.42]}[e.type];
- const v=p||fallback;if(!v)return [];return [0,1,2].map((i)=>({frequency:v[i],end:v[i]*v[4],type:v[3],delay:i*.12,duration:Math.min(1.1,.58+i*.17),gain:.035})).concat([{frequency:v[0]*.68,end:32,type:'sine',delay:1.30,duration:.48,gain:.07}]);
+ const v=p||fallback;if(!v)return [];return [0,1,2].map((i)=>({frequency:v[i],end:Math.max(20,v[i]*v[4]),type:v[3],delay:i*.12,duration:Math.min(1.1,.58+i*.17),gain:.035})).concat([{frequency:v[0]*.68,end:32,type:'sine',delay:1.30,duration:.48,gain:.07}]);
 }
 // Original phase-aligned score, based on the project's existing procedural score.
 function createExpeditionAudio(){
