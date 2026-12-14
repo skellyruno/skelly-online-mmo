@@ -15,13 +15,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from spatial_grid import SpatialGrid
 from entity_delta import EntityDelta
 from action_journal import Journal
+from living_world import LivingWorld, WORLD_LIMIT
 
 TOKEN = re.compile(r'[A-Za-z0-9_-]{43}', re.ASCII)
 MAX_TICKS = 72000
 MAX_SEQ = 2147483647
 
 class Zone:
-    def __init__(self, library, *, realtime=True, port=0, preview=None, wilderness=False, journal_path=None, identity_tokens=None):
+    def __init__(self, library, *, realtime=True, port=0, preview=None, wilderness=False, journal_path=None, identity_tokens=None, living=False):
+        if living and journal_path is None:raise ValueError('Living mode requires a private journal')
         if journal_path is not None and (not wilderness or identity_tokens is None):
             raise ValueError('Persistent mode requires wilderness and private identity tokens')
         if identity_tokens is not None and (not isinstance(identity_tokens,(list,tuple)) or len(identity_tokens)!=2 or any(not isinstance(t,str) or not TOKEN.fullmatch(t) for t in identity_tokens) or identity_tokens[0]==identity_tokens[1]):
@@ -59,19 +61,14 @@ class Zone:
         self.realtime = realtime
         self.halted = False
         self.journal = None
+        self.living = LivingWorld() if living else None
         try:
             if journal_path is not None:
-                self.journal=Journal(journal_path,library,self.tokens)
+                self.journal=Journal(journal_path,library,self.tokens,living=living)
                 for tick,seqs,values in self.journal.replay():
-                    before=self.snapshot(0)['state']
-                    if before[1] or before[2] or before[0]+1!=tick:
-                        raise ValueError('Journal continued after terminal state')
-                    if not self.lib.action_step(self.handle,(C.c_int*12)(*values)):
-                        raise RuntimeError('Journal replay failed')
+                    self.apply_step(tick,seqs,values)
                     for i,seq in enumerate(seqs):
                         if seq:self.accepted[i]=self.applied[i]=seq
-                    if self.snapshot(0)['state'][0]!=tick:
-                        raise RuntimeError('Journal replay diverged')
         except BaseException:
             if self.journal:self.journal.close()
             self.lib.action_destroy(self.handle)
@@ -139,7 +136,8 @@ class Zone:
                     if zone.stop.is_set() or zone.halted: status,body=503,{'error':'stopped'}
                     else:
                         state=zone.snapshot(i)
-                        if state['state'][1] or state['state'][2] or state['state'][0]>=MAX_TICKS: status,body=409,{'error':'trial ended'}
+                        if zone.living and zone.living.tick>=WORLD_LIMIT: status,body=507,{'error':'world journal limit'}
+                        elif state['state'][1] or state['state'][2] or state['state'][0]>=MAX_TICKS: status,body=409,{'error':'world recovering' if zone.living else 'trial ended'}
                         elif seq<=zone.accepted[i]: status,body=409,{'error':'replay'}
                         elif zone.pending[i] is not None: status,body=429,{'error':'one input per tick'}
                         else:
@@ -171,14 +169,38 @@ class Zone:
         result={'version':1,'self':i,'accepted':self.accepted[i],'applied':self.applied[i],'state':list(out)}
         if self.wilderness:
             # Deterministic presentation clock, freezes while the server is offline.
-            minute=(360+out[0]//20)%1440
+            clock_tick=self.living.tick if self.living else out[0]
+            minute=(360+clock_tick//20)%1440
             phase='day' if 420<=minute<1080 else 'dusk' if 1080<=minute<1200 else 'dawn' if 300<=minute<420 else 'night'
-            weather=('clear','mist','overcast','mist')[(out[0]//3600)%4]
+            weather=('clear','mist','overcast','mist')[(clock_tick//3600)%4]
             result['world']={'minute':minute,'phase':phase,'weather':weather}
             guards=(C.c_int*30)()
             if not self.lib.expedition_guards(self.handle,guards,30): raise RuntimeError('guard snapshot failed')
             result['guards']=[list(guards[j:j+10]) for j in range(0,30,10)]
+        if self.living:result['living']=self.living.view(i)
         return result
+    def apply_step(self,tick,seqs,values):
+        before=self.snapshot(0)['state']
+        if self.living:
+            w=self.living
+            if tick!=w.tick+1 or tick>WORLD_LIMIT:raise ValueError('Invalid world tick')
+            if w.rest:
+                if any(seqs) or any(values):raise ValueError('Input during world recovery')
+                if w.step_rest():
+                    new=self.lib.action_wilderness_create()
+                    if not new:raise MemoryError('World respawn failed')
+                    self.lib.action_destroy(self.handle);self.handle=new
+            else:
+                if w.terminal(before):raise ValueError('Missing recovery interval')
+                if not self.lib.action_step(self.handle,(C.c_int*12)(*values)):raise RuntimeError('World step failed')
+                after=self.snapshot(0)['state']
+                if after[0]!=before[0]+1:raise RuntimeError('World step diverged')
+                w.observe(after)
+            w.tick=tick
+        else:
+            if before[1] or before[2] or before[0]+1!=tick:raise ValueError('Journal continued after terminal state')
+            if not self.lib.action_step(self.handle,(C.c_int*12)(*values)):raise RuntimeError('Step failed')
+            if self.snapshot(0)['state'][0]!=tick:raise RuntimeError('Journal replay diverged')
     def layout(self):
         out=(C.c_int*(12+self.width*self.height))()
         if not self.lib.action_layout(self.handle,out,len(out)): raise RuntimeError('layout failed')
@@ -194,21 +216,26 @@ class Zone:
             x,y=v[:2];self.grid.update(k,(x,y,x,y))
         x,y=entities[i][:2];r=800
         bounds=(max(0,x-r),max(0,y-r),min(self.width*200-1,x+r),min(self.height*200-1,y+r))
-        return {'version':1,'tick':s[0],'self':i,'entities':[
+        return {'version':1,'tick':self.living.tick if self.living else s[0],'self':i,'entities':[
             {'id':k,'values':entities[k]} for k in self.grid.near(bounds)]}
     def advance(self):
         with self.lock:
             if self.stop.is_set() or self.halted: return
             s=self.snapshot(0)['state']
-            if s[1] or s[2] or s[0]>=MAX_TICKS: return
+            if self.living:
+                if self.living.tick>=WORLD_LIMIT:return
+                tick=self.living.tick+1
+            else:
+                if s[1] or s[2] or s[0]>=MAX_TICKS:return
+                tick=s[0]+1
             values=[]
             seqs=[]
             for p in self.pending:
                 values.extend(p[1] if p else [0]*6)
                 seqs.append(p[0] if p else 0)
             try:
-                if self.journal:self.journal.append(s[0]+1,seqs,values,self.applied)
-                if not self.lib.action_step(self.handle,(C.c_int*12)(*values)):raise RuntimeError('step failed')
+                if self.journal:self.journal.append(tick,seqs,values,self.applied)
+                self.apply_step(tick,seqs,values)
                 for i,seq in enumerate(seqs):
                     if seq:self.applied[i]=seq
                 self.pending=[None,None]
@@ -232,9 +259,9 @@ class Zone:
 
 if __name__=='__main__':
     import argparse
-    p=argparse.ArgumentParser();p.add_argument('library');p.add_argument('--port',type=int,default=8788);p.add_argument('--preview',type=__import__('pathlib').Path);p.add_argument('--wilderness',action='store_true');p.add_argument('--journal');p.add_argument('--identity-file',type=__import__('pathlib').Path);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('library');p.add_argument('--port',type=int,default=8788);p.add_argument('--preview',type=__import__('pathlib').Path);p.add_argument('--wilderness',action='store_true');p.add_argument('--living',action='store_true');p.add_argument('--journal');p.add_argument('--identity-file',type=__import__('pathlib').Path);a=p.parse_args()
     identities=json.loads(a.identity_file.read_text(encoding='utf-8'))['tokens'] if a.identity_file else None
-    z=Zone(a.library,port=a.port,preview=a.preview.read_bytes() if a.preview else None,wilderness=a.wilderness,journal_path=a.journal,identity_tokens=identities)
+    z=Zone(a.library,port=a.port,preview=a.preview.read_bytes() if a.preview else None,wilderness=a.wilderness,journal_path=a.journal,identity_tokens=identities,living=a.living)
     try:
         print(json.dumps({'port':z.port,'tokens':z.tokens}),flush=True) # local operator only; keep private
         z.stop.wait()

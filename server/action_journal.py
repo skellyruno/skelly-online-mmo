@@ -21,7 +21,8 @@ def validate(seqs, values, previous):
             raise ValueError('Invalid journal input')
 
 class Journal:
-    def __init__(self,path,library,tokens):
+    def __init__(self,path,library,tokens,*,living=False):
+        self.limit=1728000 if living else LIMIT
         path=pathlib.Path(path).resolve()
         if path.exists() and path.stat().st_nlink!=1:
             raise ValueError('Hard-linked journal unsupported')
@@ -36,7 +37,7 @@ class Journal:
             with open(library,'rb') as f:
                 for chunk in iter(lambda:f.read(1048576),b''):digest.update(chunk)
             identity=json.dumps([hashlib.sha256(t.encode('ascii')).hexdigest() for t in tokens])
-            signature='hollowwood-v1:'+digest.hexdigest()+':'+identity
+            signature=('hollowwood-living-v1:' if living else 'hollowwood-v1:')+digest.hexdigest()+':'+identity
             self.db.executescript('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY,v TEXT NOT NULL); CREATE TABLE IF NOT EXISTS ticks (tick INTEGER PRIMARY KEY, seq0 INTEGER NOT NULL, seq1 INTEGER NOT NULL, inputs TEXT NOT NULL);')
             self.db.execute('INSERT OR IGNORE INTO meta VALUES (?,?)',('signature',signature))
             if self.db.execute('SELECT v FROM meta WHERE k=?',('signature',)).fetchone()!=(signature,):
@@ -48,7 +49,7 @@ class Journal:
         previous=[0,0]
         expected=1
         for tick,a,b,raw in self.db.execute('SELECT tick,seq0,seq1,inputs FROM ticks ORDER BY tick'):
-            if tick!=expected or tick>LIMIT or len(raw)>128:
+            if tick!=expected or tick>self.limit or len(raw)>128:
                 raise ValueError('Invalid journal tick')
             values=json.loads(raw)
             if not isinstance(values,list):raise ValueError('Invalid journal payload')
@@ -60,7 +61,7 @@ class Journal:
             expected+=1
     def append(self,tick,seqs,values,previous):
         validate(seqs,values,previous)
-        if not 1<=tick<=LIMIT:raise ValueError('Journal exhausted')
+        if not 1<=tick<=self.limit:raise ValueError('Journal exhausted')
         self.db.execute('INSERT INTO ticks VALUES (?,?,?,?)',(tick,*seqs,json.dumps(values,separators=(',',':'))))
     def close(self):
         try:

@@ -1,5 +1,6 @@
 """Recovery, durable exact C++ state and authenticated sequence continuity."""
 import http.client,json,pathlib,secrets,sqlite3,sys,tempfile,time
+from contextlib import closing
 from action_zone import Zone
 from action_journal import Journal
 lib=sys.argv[1]
@@ -50,8 +51,8 @@ with tempfile.TemporaryDirectory() as temp:
         bad=Zone(lib,realtime=False,wilderness=True,journal_path=path,identity_tokens=tokens[::-1])
     except ValueError:pass
     else:bad.close();raise AssertionError('Identity mismatch accepted')
-    with sqlite3.connect(path) as db:
-        db.execute('DELETE FROM ticks WHERE tick=100')
+    with closing(sqlite3.connect(path)) as db:
+        with db:db.execute('DELETE FROM ticks WHERE tick=100')
     try:bad=open_zone()
     except ValueError:pass
     else:bad.close();raise AssertionError('Journal gap accepted')

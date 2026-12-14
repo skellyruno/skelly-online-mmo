@@ -53,6 +53,10 @@ jobs:
         run: python3 server/test_action_journal.py build/libaction_zone.so
       - if: runner.os == 'Windows'
         run: python server/test_action_journal.py build/Release/action_zone.dll
+      - if: runner.os == 'Linux'
+        run: python3 server/test_living_world.py build/libaction_zone.so
+      - if: runner.os == 'Windows'
+        run: python server/test_living_world.py build/Release/action_zone.dll
       - run: python server/test_spatial_grid.py
   network-and-wasm:
     runs-on: ubuntu-24.04
