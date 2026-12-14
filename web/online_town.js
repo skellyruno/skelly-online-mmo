@@ -62,7 +62,7 @@ function installOnlineTown(api,transport=null){
  async function command(op,key,dx=0,dz=0){if(!active||!connected||busy||socialBusy||economyBusy)return false;const g=generation;++revision;busy=true;try{const v=await request('/settlement',{sequence:town.sequence+1,op,...(op==='step'?{dx,dz}:['craft','claim','trade','furnish'].includes(op)?{key}:{})});if(g!==generation)return false;if(!validTown(v)||v.self!==town.self)throw Error('Invalid settlement response');town=v;error=v.applied?'':'Action unavailable here';api.present();return !!v.applied;}catch(e){if(g===generation){if(e.status!==429){connected=false;error='Action result uncertain · resynchronizing (not replayed)';api.present();}}return false;}finally{if(g===generation){busy=false;refresh();}}}
  async function socialCommand(op,key,extra={}){if(!active||!connected||socialBusy||busy||performance.now()<socialCooldown)return;const g=generation;++revision;socialBusy=true;refresh();try{const v=await request('/social',{sequence:social.sequence+1,op,...(key===undefined?{}:{key}),...extra});if(g!==generation)return;if(!validSocial(v))throw Error('Invalid social response');social=v;if(op==='contribute')await syncTown(g);if(g!==generation)return;error=v.applied?'':'Social action unavailable';api.present();return !!v.applied;}catch(e){if(g===generation){if(e.status!==429){connected=false;error='Social result uncertain · resynchronizing';api.present();}else error='Please wait briefly before sending another signal.';}}finally{if(g===generation){socialBusy=false;const delay=op==='chat'?850:300;socialCooldown=performance.now()+delay;clearTimeout(cooldownTimer);cooldownTimer=setTimeout(refresh,delay+10);refresh();}}}
  async function login(token){if(active||busy||!api.ready())return;token=token.trim();if(!/^[A-Za-z0-9_-]{43}$/.test(token)){status('Enter a provisioned 43-character access token.');return;}busy=true;const g=++generation;try{const v=await request('/settlement',null,token);if(g!==generation)return;if(!validTown(v))throw Error('Invalid settlement response');town=v;const s=await request('/social',null,token);if(g!==generation)return;if(!validSocial(s))throw Error('Invalid social response');secret=token;social=s;active=connected=true;restore=api.activate(adapter);if(!restore){active=connected=false;secret='';throw Error('Return to the expedition sanctuary before connecting.');}poll=setInterval(heartbeat,1000);error='';panel.close();api.present();}catch(e){if(g===generation){active=connected=false;secret='';error=e.status===401?'Access token rejected.':e.message;}}finally{if(g===generation){busy=false;refresh();}}}
- function disconnect(){if(!active)return;closeWilderness(false);returning=false;wildernessEconomy=null;economyBusy=false;economyNotice='';++generation;clearInterval(poll);clearTimeout(cooldownTimer);socialCooldown=0;poll=null;active=connected=busy=socialBusy=pollBusy=false;secret='';social=null;expedition=null;expeditionBusy=false;expeditionNotice='';if(chatPanel.open)chatPanel.close();draft.value='';reportReceipt=null;reportBox.hidden=true;reportNotice='';chatLog.replaceChildren();chatKey='';const old=restore;restore=null;old?.();town=null;error='Disconnected. Offline progress was not changed.';api.clear();refresh();}
+ function disconnect(){if(!active)return;closeWilderness(false);ritualState=null;ritualBusy=false;ritualNotice='';returning=false;wildernessEconomy=null;economyBusy=false;economyNotice='';++generation;clearInterval(poll);clearTimeout(cooldownTimer);socialCooldown=0;poll=null;active=connected=busy=socialBusy=pollBusy=false;secret='';social=null;expedition=null;expeditionBusy=false;expeditionNotice='';if(chatPanel.open)chatPanel.close();draft.value='';reportReceipt=null;reportBox.hidden=true;reportNotice='';chatLog.replaceChildren();chatKey='';const old=restore;restore=null;old?.();town=null;error='Disconnected. Offline progress was not changed.';api.clear();refresh();}
  function line(k,v){const r=el('div',undefined,'journal-line');r.append(el('span',k),el('span',String(v)));contents.append(r);}
  function button(label,fn,disabled=false){const b=el('button',label,'town-command');b.disabled=disabled;b.onclick=fn;contents.append(b);return b;}
  function refresh(){const ss=active?currentSocial():null,clock=ss?.world,clockText=clock?`${String(Math.floor(clock.minute/60)).padStart(2,'0')}:${String(clock.minute%60).padStart(2,'0')} · ${clock.phase}`:'';badge.textContent=active?`${connected?'ONLINE · Returned '+(town.self+1):'RECONNECTING'}${clockText?' · '+clockText:''}${ss?.presence.length?' · 1 nearby':''}`:'Offline preview';badge.dataset.connected=String(active&&connected);launch.textContent=active?'Community':'Online';if(active&&error)$('townStatus').textContent=error;
@@ -92,6 +92,7 @@ function installOnlineTown(api,transport=null){
    button('Refresh expedition',()=>expeditionRequest(),!connected||expeditionBusy);
   }
   if(expeditionNotice)contents.append(el('p',expeditionNotice,'journal-note'));
+  renderRitual();
   contents.append(el('h3','Faction allegiance'));line('Pledge',ss.allegiance||'Unpledged');for(const f of ['keepers','artisans','wardens']){line(f[0].toUpperCase()+f.slice(1),`${ss.standing[f]} · ${ss.reactions[f]}`);if(!ss.allegiance)button('Pledge to '+f,()=>socialCommand('pledge',f),locked||ss.standing[f]<20);}if(ss.allegiance)button('Renounce allegiance',()=>socialCommand('renounce'),locked);
   contents.append(el('h3','Nearby signals'));for(const code of ['greet','help','ready','thanks','rest'])button(code[0].toUpperCase()+code.slice(1),()=>socialCommand('signal',code),locked);for(const s of ss.signals.slice(-5))contents.append(el('p',`Returned ${s.sender+1}: ${s.text}`));if(error)contents.append(el('p',error,'online-error'));const exit=button('Disconnect to offline preview',()=>{disconnect();panel.close();});exit.disabled=false;
  }
@@ -128,6 +129,47 @@ function installOnlineTown(api,transport=null){
    else button('Craft '+r.name,()=>wildernessEconomyRequest('craft',id),economyBusy||!connected||town.town.target!=='forge'||!can(r.cost));
   }
   if(economyNotice)contents.append(el('p',economyNotice,'journal-note'));
+ }
+ let ritualState=null,ritualBusy=false,ritualNotice='';
+ async function ritualRequest(action,extra={}){
+  if(!active||!connected||ritualBusy)return;const g=generation;ritualBusy=true;ritualNotice='';renderKey='';refresh();
+  try{const v=await request('/ritual',action?{action,sequence:(ritualState?.character?.seq||0)+1,...extra}:null);if(g!==generation||v.self!==town.self)return;ritualState=v.ritual;}
+  catch(e){if(g===generation){ritualNotice=e.message||'Ritual unavailable';ritualState=null;}}
+  finally{if(g===generation){ritualBusy=false;renderKey='';refresh();}}
+ }
+ function renderRitual(){
+  contents.append(el('h3','Temple of Cultivation · Ethereal Trials'));
+  button('Refresh ritual',()=>ritualRequest(),ritualBusy||!connected);
+  if(ritualNotice)contents.append(el('p',ritualNotice,'journal-note'));
+  if(!ritualState)return;
+  const v=ritualState,p=v.character,r=v.encounter,locked=ritualBusy||!connected;
+  if(!p){contents.append(el('p','Choose your permanent starting path for this prototype.'));for(const [id,name] of Object.entries(v.paths))button(name,()=>ritualRequest('create',{path:id}),locked);return;}
+  line('Cultivation path',v.paths[p.path]);line('Trial mastery',p.stage+'/'+v.stages.length+' · '+p.xp+' XP');
+  if(!r){
+   if(p.stage>=v.stages.length){contents.append(el('p','The introductory trials are complete.'));return;}
+   line('Next trial',v.stages[p.stage].name);
+   const selection=el('fieldset');selection.append(el('legend','Art collection · select six, including Pulse'));
+   const checks=[];
+   for(const id of v.unlocked){const a=v.arts[id],label=el('label'),check=el('input');check.type='checkbox';check.checked=p.deck.includes(id);check.disabled=locked||id==='pulse';label.append(check,document.createTextNode(a.name+' · '+a.cost+' resonance'));selection.append(label,el('br'));checks.push([id,check]);}
+   contents.append(selection);
+   button('Save art collection',()=>ritualRequest('deck',{deck:checks.filter(([,c])=>c.checked).map(([id])=>id)}),locked);
+   button('Enter solo trial',()=>ritualRequest('start',{mode:'solo'}),locked);
+   button('Invite other Returned',()=>ritualRequest('start',{mode:'duo'}),locked);
+   if(v.invite)button('Join cooperative trial',()=>ritualRequest('join',{room:v.invite.id}),locked);
+   return;
+  }
+  line('Ritual',v.stages[r.stage].name+' · '+r.status);line(r.enemy.name,r.enemy.hp+' / '+r.enemy.maxHp);
+  const me=r.players.find(a=>a.id===town.self);
+  for(const a of r.players)line('Returned '+(a.id+1),a.hp+' / '+a.maxHp+' HP · '+a.resonance+' resonance'+(a.ready?' · Ready':''));
+  for(const e of r.events)contents.append(el('p',(e.art||'Pass')+(e.amount===undefined?'':' · '+e.amount),'journal-note'));
+  if(r.status==='active'){
+   line('Round',r.round+' · '+(r.round%3===0?'Heavy enemy attack incoming':'Enemy preparing'));
+   const target=el('select');target.setAttribute('aria-label','Friendly art target');for(const a of r.players.filter(a=>a.hp>0)){const o=el('option','Returned '+(a.id+1));o.value=a.id;o.selected=a.id===town.self;target.append(o);}contents.append(target);
+   for(const id of me.hand||[]){const a=v.arts[id];button(a.name+' · '+a.cost+' resonance · '+a.kind+' '+a.power,()=>ritualRequest('cast',{art:id,room:r.id,round:r.round,target:['heal','ward','bless'].includes(a.kind)?Number(target.value):-1}),locked||me.ready||!me.hp||me.resonance<a.cost);}
+   button('Pass turn',()=>ritualRequest('cast',{art:'pass',room:r.id,round:r.round,target:-1}),locked||me.ready||!me.hp);
+  }
+  if(r.status==='waiting')contents.append(el('p','Other Returned must choose the same trial and accept the invitation.'));
+  button(['active','waiting'].includes(r.status)?'Abandon trial':'Return from trial',()=>ritualRequest('leave'),locked);
  }
  function refreshChat(){chatButton.hidden=!active;if(!chatPanel.open||!social)return;const ss=currentSocial(),c=ss.chat||{messages:[],blocked:false};const locked=!connected||socialBusy||busy||performance.now()<socialCooldown;send.disabled=locked;block.disabled=locked;block.textContent=c.blocked?'Unblock other Returned':'Block other Returned';reportSend.disabled=locked;chatStatus.textContent=reportNotice||error||'Last 5 minutes · up to 64 messages · only reported messages saved';const rows=c.messages.filter(m=>m.channel!=='local'||ss.room===social.room);const key=JSON.stringify(rows);if(key!==chatKey){const nearEnd=chatLog.scrollHeight-chatLog.clientHeight-chatLog.scrollTop<35;chatKey=key;chatLog.replaceChildren(...rows.map(m=>{const r=el('p');r.append(el('strong',`[${m.channel}] Returned ${m.sender+1}: `),document.createTextNode(m.text));if(m.sender!==town.self&&m.receipt){const b=el('button','Report','chat-report');b.type='button';b.setAttribute('aria-label','Report message from Returned '+(m.sender+1));b.onclick=()=>{reportReceipt=m.receipt;reportNotice='';reportBox.hidden=false;reportReason.focus();};r.append(b);}return r;}));if(nearEnd)chatLog.scrollTop=chatLog.scrollHeight;}if(reportReceipt&&!rows.some(m=>m.receipt===reportReceipt)){reportReceipt=null;reportBox.hidden=true;}}
  reportCancel.onclick=()=>{reportReceipt=null;reportBox.hidden=true;};reportSend.onclick=async()=>{if(!reportReceipt||reportSend.disabled)return;const ok=await socialCommand('report',undefined,{receipt:reportReceipt,reason:reportReason.value});reportNotice=ok?'Report saved for operator review.':'Report not saved · message may be expired or already reported.';reportReceipt=null;reportBox.hidden=true;refreshChat();};
