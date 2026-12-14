@@ -83,14 +83,6 @@ jobs:
       - run: python3 web/build_action_trial.py build-action-trial.html
       - run: node --check web/action_trial.js
       - run: node --check web/online_town.js
-      - name: Capture actual cinematic renderer scenes
-        run: node tests/capture_cinematic.cjs build/cinematic-captures
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: cinematic-renderer-captures
-          path: build/cinematic-captures
-          if-no-files-found: warn
       - run: node --check desktop/main.cjs
       - run: cmake -S . -B build/view -DCMAKE_BUILD_TYPE=Release && cmake --build build/view --target action_zone --parallel 2
       - run: python3 tests/test_resonant_parity.py build/view/libaction_zone.so build-expedition.wasm
@@ -103,6 +95,7 @@ jobs:
       - run: node server/test_city_regions.cjs
       - run: node server/test_campaign_balance.cjs
       - run: node server/test_ritual_codex.cjs
+      - run: node server/test_ritual_loadout.cjs
       - run: node server/test_ritual_http.cjs build/zone.wasm
       - run: node server/test_settlement.cjs build/zone.wasm
       - run: node server/test_social.cjs build/zone.wasm
@@ -125,3 +118,11 @@ jobs:
       - run: python3 tools/build_world_editor.py build/view/export_layouts build/world-foundry.html
       - run: g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -DSKELLY_COMBAT_TEST experiments/combat_smoke.cpp -o /tmp/combat && /tmp/combat
       - run: g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -DSKELLY_RESONANCE_TEST experiments/resonance_smoke.cpp -o /tmp/resonance && /tmp/resonance
+      - name: Capture actual cinematic renderer scenes
+        run: node tests/capture_cinematic.cjs build/cinematic-captures
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: cinematic-renderer-captures
+          path: build/cinematic-captures
+          if-no-files-found: warn

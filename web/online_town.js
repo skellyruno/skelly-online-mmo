@@ -178,6 +178,7 @@ function installOnlineTown(api,transport=null){
   if(v.codex){const book=el('details');book.append(el('summary','Creature Codex · '+v.codex.mastered+'/'+v.codex.total));for(const n of v.codex.entries){const entry=el('p',n.name+(n.defeated?' · Defeated':n.known?' · Discovered':' · Locked'),'journal-note');if(n.known)entry.append(document.createTextNode(' · '+n.family+' · '+n.vitality+' vitality'));if(n.lore)entry.append(document.createTextNode(' — '+n.lore));book.append(entry);}contents.append(book);}
   line('Cultivation path',v.paths[p.path]);line('Trial mastery',p.stage+'/'+v.stages.length+' · '+p.xp+' XP');if(p.academy?.graduated&&p.stage<6)contents.append(el('p','The Buried Bells · A new story arc','journal-note'));
   if(!r){
+   if(v.loadout){const l=v.loadout;contents.append(el('h4','Equipment and familiars'));line('Combat bonuses','+'+l.stats.hp+' vitality · +'+l.stats.attack+'% power · '+l.stats.resist+'% resistance');for(const slot of ['ring','mantle','focus']){const owned=l.owned.filter(g=>g.slot===slot);if(!owned.length)continue;const select=el('select');select.setAttribute('aria-label',slot+' equipment');const empty=el('option','Unequipped');empty.value='';select.append(empty);for(const g of owned){const o=el('option',g.name+' · +'+g.hp+' HP / +'+g.attack+'% power / '+g.resist+'% resist');o.value=g.id;o.selected=l.equipped[slot]===g.id;select.append(o);}contents.append(select);button('Equip '+slot,()=>ritualRequest('equip',{slot,item:select.value||null}),locked);}if(l.familiars.length){const select=el('select');select.setAttribute('aria-label','Familiar');const empty=el('option','No familiar');empty.value='';select.append(empty);for(const f of l.familiars){const o=el('option',f.name+' · Rank '+f.rank+' · '+f.talent+' · Bond '+f.bond+'/20');o.value=f.id;o.selected=l.familiar===f.id;select.append(o);}contents.append(select);button('Bind familiar',()=>ritualRequest('familiar',{item:select.value||null}),locked);}const gates=['first-echo','lantern-trial','ossuary-gate','sealed-folio','bell-gate','nameless-gate'];for(let i=0;i<p.stage;i++)button('Replay '+v.stages[i].name+' · '+l.replays[i]+' clears',()=>ritualRequest('replay',{stage:i}),locked||!!p.academy&&town.town.target!==gates[i]);}
    if(p.stage>=v.stages.length||p.stage>=3&&!p.academy?.graduated){contents.append(el('p','Return to the academy to begin the next story arc.'));return;}
    line('Next trial',v.stages[p.stage].name);
    const selection=el('fieldset');selection.append(el('legend','Art collection · select six, including Pulse'));
@@ -190,7 +191,7 @@ function installOnlineTown(api,transport=null){
    if(v.invite)button('Join cooperative trial',()=>ritualRequest('join',{room:v.invite.id}),locked||!!p.academy&&town.town.target!==v.academy.objective.site);
    return;
   }
-  line('Ritual',v.stages[r.stage].name+' · '+r.status);ritualArena(r);
+  line('Ritual',v.stages[r.stage].name+(r.replay?' · Replay':'')+' · '+r.status);ritualArena(r);
   const me=r.players.find(a=>a.id===town.self),playing=performance.now()<ritualPlayUntil;
   for(const a of r.players)line('Returned '+(a.id+1),a.hp+' / '+a.maxHp+' HP · '+a.resonance+' resonance (+'+(a.regen||1)+'/round)'+(a.ready?' · Ready':''));
   for(const e of r.events)contents.append(el('p',(e.art||'Pass')+(e.amount===undefined?'':' · '+e.amount),'journal-note'));
