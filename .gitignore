@@ -9,3 +9,5 @@ __pycache__/
 
 /local-data/
 /runtime/
+
+/build-action/

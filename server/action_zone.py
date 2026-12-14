@@ -20,7 +20,7 @@ MAX_TICKS = 72000
 MAX_SEQ = 2147483647
 
 class Zone:
-    def __init__(self, library, *, realtime=True, port=0):
+    def __init__(self, library, *, realtime=True, port=0, preview=None):
         self.lib = C.CDLL(str(library))
         self.lib.action_create.restype = C.c_void_p
         self.lib.action_create.argtypes = []
@@ -30,6 +30,9 @@ class Zone:
         self.lib.action_step.restype = C.c_int
         self.lib.action_snapshot.argtypes = [C.c_void_p,C.POINTER(C.c_int),C.c_int]
         self.lib.action_snapshot.restype = C.c_int
+        self.preview = preview
+        self.lib.action_layout.argtypes = [C.c_void_p,C.POINTER(C.c_int),C.c_int]
+        self.lib.action_layout.restype = C.c_int
         self.handle = self.lib.action_create()
         if not self.handle: raise MemoryError('action_create')
         self.tokens = [secrets.token_urlsafe(32),secrets.token_urlsafe(32)]
@@ -59,18 +62,25 @@ class Zone:
                 raw=self.headers.get('Authorization','')
                 if not raw.startswith('Bearer ') or not TOKEN.fullmatch(raw[7:]): return None
                 return next((i for i,t in enumerate(zone.tokens) if hmac.compare_digest(raw[7:],t)),None)
+            def local_host(self):
+                return self.headers.get('Host') == '127.0.0.1:'+str(zone.port)
             def do_GET(self):
+                if zone.preview is not None and self.path=='/play':
+                    if not self.local_host(): return self.respond(403,{'error':'local host only'})
+                    self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");self.send_header('Content-Length',str(len(zone.preview)));self.end_headers();self.wfile.write(zone.preview);return
+                if not self.local_host(): return self.respond(403,{'error':'local host only'})
                 i=self.identity()
                 if i is None: return self.respond(401,{'error':'unauthorized'})
                 delta = re.fullmatch(r'/entities(?:\?since=([a-f0-9]{32}-[1-9][0-9]{0,8}))?',self.path)
-                if self.path not in ('/state','/nearby') and delta is None: return self.respond(404,{'error':'route'})
+                if self.path not in ('/state','/nearby','/layout') and delta is None: return self.respond(404,{'error':'route'})
                 with zone.lock:
                     if zone.stop.is_set(): status,body=503,{'error':'stopped'}
                     elif delta is not None:
                         nearby=zone.nearby(i); status,body=200,zone.deltas[i].update(nearby['tick'],nearby['entities'],delta.group(1))
-                    else: status,body=200,zone.nearby(i) if self.path=='/nearby' else zone.snapshot(i)
+                    else: status,body=200,zone.nearby(i) if self.path=='/nearby' else zone.layout() if self.path=='/layout' else zone.snapshot(i)
                 self.respond(status,body)
             def do_POST(self):
+                if not self.local_host(): self.close_connection=True;return self.respond(403,{'error':'local host only'})
                 i=self.identity()
                 if i is None: self.close_connection=True;return self.respond(401,{'error':'unauthorized'})
                 if self.path!='/input': self.close_connection=True;return self.respond(404,{'error':'route'})
@@ -126,6 +136,10 @@ class Zone:
         out=(C.c_int*37)()
         if not self.lib.action_snapshot(self.handle,out,37): raise RuntimeError('snapshot failed')
         return {'version':1,'self':i,'accepted':self.accepted[i],'applied':self.applied[i],'state':list(out)}
+    def layout(self):
+        out=(C.c_int*(12+25*19))()
+        if not self.lib.action_layout(self.handle,out,len(out)): raise RuntimeError('layout failed')
+        return {'width':out[0],'height':out[1],'spawn':list(out[2:4]),'bossHome':list(out[4:6]),'markers':[list(out[6:8]),list(out[8:10]),list(out[10:12])],'tiles':list(out[12:])}
     def nearby(self,i):
         # Server-owned interest area; /state remains unchanged for compatibility.
         s=self.snapshot(i)['state']
@@ -161,8 +175,8 @@ class Zone:
 
 if __name__=='__main__':
     import argparse
-    p=argparse.ArgumentParser();p.add_argument('library');p.add_argument('--port',type=int,default=8788);a=p.parse_args()
-    z=Zone(a.library,port=a.port)
+    p=argparse.ArgumentParser();p.add_argument('library');p.add_argument('--port',type=int,default=8788);p.add_argument('--preview',type=__import__('pathlib').Path);a=p.parse_args()
+    z=Zone(a.library,port=a.port,preview=a.preview.read_bytes() if a.preview else None)
     try:
         print(json.dumps({'port':z.port,'tokens':z.tokens}),flush=True) # local operator only; keep private
         z.stop.wait()

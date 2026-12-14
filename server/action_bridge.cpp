@@ -75,3 +75,15 @@ SK_API int expedition_cultivation(void* p,int* out,int count){
     out[0]=s.realm;out[1]=s.level;out[2]=s.spiritualQi;out[3]=skelly::qi_required_for_next_level(s);
     out[4]=s.masteryNotes;out[5]=s.relicsAttuned;out[6]=s.trialMask;out[7]=skelly::mastery_required_for_breakthrough(0);return 1;
 }
+
+// Read-only layout for the networked trial. Existing v1 snapshots remain unchanged.
+SK_API int action_layout(void* p,int* out,int count){
+    if(!p||!out)return 0;
+    const auto& m=static_cast<Dungeon*>(p)->layout();
+    if(count!=12+m.width*m.height)return 0;
+    out[0]=m.width;out[1]=m.height;out[2]=m.spawn.x;out[3]=m.spawn.y;
+    out[4]=m.guardian.x;out[5]=m.guardian.y;
+    for(unsigned j=0;j<3;++j){out[6+j*2]=m.objectives[j].x;out[7+j*2]=m.objectives[j].y;}
+    for(int y=0;y<m.height;++y)for(int x=0;x<m.width;++x)out[12+y*m.width+x]=m.open(x,y);
+    return 1;
+}
