@@ -21,7 +21,7 @@ def validate(seqs, values, previous):
             raise ValueError('Invalid journal input')
 
 class Journal:
-    def __init__(self,path,library,tokens,*,living=False):
+    def __init__(self,path,library,tokens,*,living=False,continuous=False):
         self.limit=1728000 if living else LIMIT
         path=pathlib.Path(path).resolve()
         if path.exists() and path.stat().st_nlink!=1:
@@ -37,7 +37,7 @@ class Journal:
             with open(library,'rb') as f:
                 for chunk in iter(lambda:f.read(1048576),b''):digest.update(chunk)
             identity=json.dumps([hashlib.sha256(t.encode('ascii')).hexdigest() for t in tokens])
-            signature=('hollowwood-living-v1:' if living else 'hollowwood-v1:')+digest.hexdigest()+':'+identity
+            signature=('hollowwood-continuous-v1:' if continuous else 'hollowwood-living-v1:' if living else 'hollowwood-v1:')+digest.hexdigest()+':'+identity
             self.db.executescript('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY,v TEXT NOT NULL); CREATE TABLE IF NOT EXISTS ticks (tick INTEGER PRIMARY KEY, seq0 INTEGER NOT NULL, seq1 INTEGER NOT NULL, inputs TEXT NOT NULL);')
             self.db.execute('INSERT OR IGNORE INTO meta VALUES (?,?)',('signature',signature))
             if self.db.execute('SELECT v FROM meta WHERE k=?',('signature',)).fetchone()!=(signature,):

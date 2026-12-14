@@ -63,6 +63,40 @@ enum class GuardState : unsigned { idle, chase, windup, recovery, returning, dea
 struct Guard {Vec pos{},home{},warning{};int hp=0,maxHP=0,damage=0,range=0,target=-1;unsigned timer=0;GuardState state=GuardState::idle;};
 class Dungeon {
     Layout map_; std::array<Hero,2> heroes_{};Boss boss_{};unsigned count_=1;std::uint64_t ticks_=0;unsigned waltzCooldown_=0,waltzes_=0;bool victory_=false,expedition_=false,resonant_=false,wilderness_=false; std::array<Guard,3> guards_{};
+    bool continuous_=false;
+    std::array<unsigned,3> guardRest_{},guardCredit_{};
+    std::array<unsigned,2> heroRest_{},bossClears_{};
+    std::array<std::array<unsigned,3>,2> guardKills_{};
+    unsigned bossRest_=0,bossCredit_=0,bossDeaths_=0;
+    unsigned slot(const Hero& h)const{return unsigned(&h-&heroes_[0]);}
+    int gearBonus(const Hero& h)const{
+        if(!continuous_)return 0;
+        const auto n=bossClears_[slot(h)];return n>=6?6:n>=3?4:n>=1?2:0;
+    }
+    void renewActors(){
+        for(unsigned j=0;j<3;++j){
+            auto& g=guards_[j];
+            if(!g.hp&&guardRest_[j]&&!--guardRest_[j]){
+                g.pos=g.home;g.hp=g.maxHP;g.warning={};g.state=GuardState::idle;g.timer=0;g.target=-1;guardCredit_[j]=0;
+            }
+        }
+        for(unsigned i=0;i<count_;++i){
+            auto& h=heroes_[i];
+            if(!h.hp){
+                if(!heroRest_[i])heroRest_[i]=200;
+                else if(!--heroRest_[i]){
+                    const unsigned shards=h.shards;
+                    const bool contributed=h.contributed;
+                    h=Hero{};h.pos=centre(map_.spawn);h.shards=shards;h.contributed=contributed;h.invulnerable=9;
+                }
+            }
+        }
+        if(victory_&&bossRest_&&!--bossRest_){
+            boss_=Boss{};boss_.pos=centre(map_.guardian);boss_.hp=boss_.maxHP=map_.guardianHP;
+            victory_=false;bossCredit_=0;waltzCooldown_=0;
+            for(auto& h:heroes_){h.contributed=false;h.waltzReady=0;}
+        }
+    }
     bool clear(Vec p)const{
         if(p.x < -cell/2+radius || p.y < -cell/2+radius || p.x >= map_.width*cell-cell/2-radius || p.y >= map_.height*cell-cell/2-radius)return false;
         return map_.open(index(p.x-radius),index(p.y-radius))&&map_.open(index(p.x+radius),index(p.y-radius))&&map_.open(index(p.x-radius),index(p.y+radius))&&map_.open(index(p.x+radius),index(p.y+radius));
@@ -119,8 +153,15 @@ class Dungeon {
         std::int64_t best=420*420+1;int target=-1;
         for(unsigned j=0;j<guards_.size();++j){const auto& g=guards_[j];auto d=dist2(h.pos,g.pos);if(g.hp&&d<best&&sight(h.pos,g.pos)){best=d;target=int(j);}}
         if(target<0)return false;
-        auto& g=guards_[std::size_t(target)];g.hp=std::max(0,g.hp-24);h.pulse-=6;h.cooldown=10;h.contributed=true;
-        if(!g.hp){g.state=GuardState::dead;g.timer=0;g.target=-1;}return true;
+        auto& g=guards_[std::size_t(target)];g.hp=std::max(0,g.hp-24-gearBonus(h));h.pulse-=6;h.cooldown=10;
+        if(continuous_)guardCredit_[std::size_t(target)]|=1u<<slot(h);else h.contributed=true;
+        if(!g.hp){
+            g.state=GuardState::dead;g.timer=0;g.target=-1;
+            if(continuous_){
+                const auto j=std::size_t(target);guardRest_[j]=600+unsigned(j)*200;
+                for(unsigned i=0;i<count_;++i)if(guardCredit_[j]&(1u<<i))++guardKills_[i][j];
+            }
+        }return true;
     }
     // Three-note arts are optional and only enabled in the new local expedition.
     // No changes to legacy network input, saved characters, or basic strike balance.
@@ -146,12 +187,27 @@ class Dungeon {
         h.resonance-=cost;h.artCooldown=art==1?30u:60u;h.lastArt=art;++h.artsCast;h.artResult=1;
     }
     bool ready(const Hero& h)const{return h.hp>0&&h.shards==7;}
-    void hit(Hero& h,int d){h.contributed=true;boss_.hp=std::max(0,boss_.hp-d);if(!boss_.hp){victory_=true;boss_.telegraph=0;boss_.target=-1;}else boss_.phase=boss_.hp*3<=boss_.maxHP?3:boss_.hp*3<=boss_.maxHP*2?2:1;}
+    void hit(Hero& h,int d){
+        h.contributed=true;if(continuous_)bossCredit_|=1u<<slot(h);
+        boss_.hp=std::max(0,boss_.hp-d);
+        if(!boss_.hp){
+            victory_=true;boss_.telegraph=0;boss_.target=-1;
+            if(continuous_){bossRest_=1200;++bossDeaths_;for(unsigned i=0;i<count_;++i)if(bossCredit_&(1u<<i))++bossClears_[i];}
+        }else boss_.phase=boss_.hp*3<=boss_.maxHP?3:boss_.hp*3<=boss_.maxHP*2?2:1;
+    }
 public:
     explicit Dungeon(unsigned players=1):Dungeon(defaultLayout(),players){}
-    Dungeon(const Layout& m,unsigned players=1,bool expedition=false,bool resonant=false,bool wilderness=false):map_(m.valid()?m:defaultLayout()),count_(std::clamp(players,1u,2u)),expedition_(expedition),resonant_(expedition&&resonant),wilderness_(expedition&&wilderness){for(auto& h:heroes_)h.pos=centre(map_.spawn);boss_.pos=centre(map_.guardian);boss_.hp=boss_.maxHP=map_.guardianHP;
+    Dungeon(const Layout& m,unsigned players=1,bool expedition=false,bool resonant=false,bool wilderness=false,bool continuous=false):map_(m.valid()?m:defaultLayout()),count_(std::clamp(players,1u,2u)),expedition_(expedition),resonant_(expedition&&resonant),wilderness_(expedition&&wilderness),continuous_(expedition&&wilderness&&continuous&&!resonant){for(auto& h:heroes_)h.pos=centre(map_.spawn);boss_.pos=centre(map_.guardian);boss_.hp=boss_.maxHP=map_.guardianHP;
         if(expedition_)for(unsigned j=0;j<guards_.size();++j){auto& g=guards_[j];g.home=g.pos=centre(map_.objectives[j]);g.hp=g.maxHP=72+int(j)*24;g.damage=10+int(j)*3;g.range=160+int(j)*45;}
     }
+    bool continuous()const{return continuous_;}
+    unsigned guardRest(unsigned j)const{return guardRest_.at(j);}
+    unsigned heroRest(unsigned i)const{return heroRest_.at(i);}
+    unsigned bossRest()const{return bossRest_;}
+    unsigned bossDeaths()const{return bossDeaths_;}
+    unsigned bossClears(unsigned i)const{return bossClears_.at(i);}
+    unsigned guardKills(unsigned i,unsigned j)const{return guardKills_.at(i).at(j);}
+    int attackBonus(unsigned i)const{return gearBonus(heroes_.at(i));}
     unsigned players()const{return count_;}bool expedition()const{return expedition_;}bool resonant()const{return resonant_;}const std::array<Guard,3>& guards()const{return guards_;}
     unsigned guardsDefeated()const{unsigned n=0;if(expedition_)for(const auto& g:guards_)if(!g.hp)++n;return n;}
     const Layout& layout()const{return map_;} const Hero& hero(unsigned i)const{return heroes_.at(i);}const Boss& boss()const{return boss_;} bool victory()const{return victory_;} unsigned waltzes()const{return waltzes_;}std::uint64_t ticks()const{return ticks_;}
@@ -160,7 +216,8 @@ public:
     int warningRadius()const{return boss_.warningPhase==1?170:boss_.warningPhase==2?240:330;}
     bool defeated()const{for(unsigned i=0;i<count_;++i)if(heroes_[i].hp>0)return false;return true;}
     void step(const std::array<Input,2>& inputs){
-        if(victory_||defeated())return;
+        if(!continuous_&&(victory_||defeated()))return;
+        if(continuous_)renewActors();
         ++ticks_;if(waltzCooldown_)--waltzCooldown_;
         for(unsigned i=0;i<count_;++i){auto& h=heroes_[i];const auto& in=inputs[i];if(h.cooldown)--h.cooldown;if(h.invulnerable)--h.invulnerable;if(h.waltzReady)--h.waltzReady;if(!h.hp)continue;
             if(ticks_%5==0)h.pulse=std::min(100,h.pulse+2);
@@ -176,13 +233,14 @@ public:
             if(resonant_&&in.note){note(h,in.note);if(victory_)break;}
             if(in.strike&&!h.cooldown&&h.pulse>=6&&strikeGuard(h))continue;
             if(!ready(h)||victory_)continue;
-            if(in.strike&&!h.cooldown&&h.pulse>=6&&dist2(h.pos,boss_.pos)<=420*420&&sight(h.pos,boss_.pos)){h.pulse-=6;h.cooldown=10;hit(h,24);}
+            if(in.strike&&!h.cooldown&&h.pulse>=6&&dist2(h.pos,boss_.pos)<=420*420&&sight(h.pos,boss_.pos)){h.pulse-=6;h.cooldown=10;hit(h,24+gearBonus(h));}
             if(in.waltz&&count_==2&&h.pulse>=15&&!waltzCooldown_)h.waltzReady=20;
         }
-        if(victory_)return;
+        if(victory_&&!continuous_)return;
         updateGuards();
+        if(victory_)return;
         if(count_==2&&!waltzCooldown_&&ready(heroes_[0])&&ready(heroes_[1])&&heroes_[0].waltzReady&&heroes_[1].waltzReady&&heroes_[0].pulse>=15&&heroes_[1].pulse>=15&&dist2(heroes_[0].pos,heroes_[1].pos)<=600*600&&dist2(heroes_[0].pos,boss_.pos)<=650*650&&dist2(heroes_[1].pos,boss_.pos)<=650*650&&sight(heroes_[0].pos,boss_.pos)&&sight(heroes_[1].pos,boss_.pos)){
-            for(auto& h:heroes_){h.waltzReady=0;h.pulse-=15;h.hp=std::min(100,h.hp+15);h.contributed=true;}++waltzes_;waltzCooldown_=120;hit(heroes_[0],55);if(victory_)return;
+            for(auto& h:heroes_){h.waltzReady=0;h.pulse-=15;h.hp=std::min(100,h.hp+15);h.contributed=true;}++waltzes_;waltzCooldown_=120;if(continuous_)bossCredit_|=3u;hit(heroes_[0],55);if(victory_)return;
         }
         if(boss_.telegraph){if(--boss_.telegraph==0){const int r=warningRadius();for(unsigned i=0;i<count_;++i){auto& h=heroes_[i];if(ready(h)&&dist2(h.pos,boss_.warning)<=r*r&&sight(boss_.pos,h.pos))damage(h,14+boss_.warningPhase*5);}boss_.recovery=unsigned(22-boss_.phase*4);boss_.target=-1;}return;}
         if(boss_.recovery){--boss_.recovery;return;}

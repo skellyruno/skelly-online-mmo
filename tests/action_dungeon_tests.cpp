@@ -23,4 +23,24 @@ int main(){const auto smoke=runSmoke();check(smoke.success,"packaged action smok
     check(!equal(bossStart,wild.boss().pos),"boss patrols without player");
     check(wild.walkable(wild.boss().pos)&&wild.walkable(wild.guards()[0].pos),"patrol collision");
     check(wild.reward(0)==0&&wild.reward(1)==0,"no early wilderness rewards");
+    // Actual native kills, independent guard timers, continued peer movement.
+    Layout small;small.width=24;small.height=24;small.floor.fill(true);small.spawn={2,2};small.guardian={21,21};small.objectives={{{3,2},{16,16},{19,19}}};
+    Dungeon live(small,2,true,false,true,true);
+    for(unsigned i=0;i<30&&!live.guardKills(0,0);++i)live.step({Input{0,0,true},Input{}});
+    check(live.guardKills(0,0)==1&&live.guardKills(1,0)==0,"guard contribution isolation");
+    check(live.guards()[0].hp==0&&live.guardRest(0)==600,"individual respawn scheduled");
+    check(live.guards()[1].hp==96&&live.guards()[2].hp==120,"other guards not reset");
+    for(int i=0;i<100;++i)live.step({Input{-1,0},Input{0,1}});
+    const auto peer=live.hero(1).pos;const auto beforeTick=live.ticks();
+    for(int i=0;i<500;++i)live.step({});
+    check(live.guards()[0].hp>0&&live.guardRest(0)==0,"guard independently revived");
+    check(equal(peer,live.hero(1).pos)&&live.ticks()==beforeTick+500,"peer and clock preserved");
+    check(live.guardKills(0,0)==1&&live.attackBonus(0)==0,"no repeat reward from respawn");
+    for(int i=0;i<100;++i)live.step({Input{1,0},Input{}});
+    for(int i=0;i<2000&&live.hero(0).hp;++i)live.step({});
+    check(!live.hero(0).hp,"native hero defeated");
+    const auto peerBefore=live.hero(1).pos;
+    for(int i=0;i<201;++i)live.step({});
+    check(live.hero(0).hp==100&&equal(live.hero(0).pos,centre(small.spawn)),"hero independently recovered");
+    check(equal(peerBefore,live.hero(1).pos),"hero recovery does not reset peer");
     std::cout<<n<<" checks passed\n";}

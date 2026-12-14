@@ -15,14 +15,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from spatial_grid import SpatialGrid
 from entity_delta import EntityDelta
 from action_journal import Journal
-from living_world import LivingWorld, WORLD_LIMIT
+from living_world import LivingWorld, ContinuousWorld, WORLD_LIMIT
 
 TOKEN = re.compile(r'[A-Za-z0-9_-]{43}', re.ASCII)
 MAX_TICKS = 72000
 MAX_SEQ = 2147483647
 
 class Zone:
-    def __init__(self, library, *, realtime=True, port=0, preview=None, wilderness=False, journal_path=None, identity_tokens=None, living=False):
+    def __init__(self, library, *, realtime=True, port=0, preview=None, wilderness=False, journal_path=None, identity_tokens=None, living=False, continuous=False):
+        if continuous and not living:raise ValueError('Continuous mode requires living mode')
         if living and journal_path is None:raise ValueError('Living mode requires a private journal')
         if journal_path is not None and (not wilderness or identity_tokens is None):
             raise ValueError('Persistent mode requires wilderness and private identity tokens')
@@ -47,7 +48,13 @@ class Zone:
             self.lib.action_wilderness_create.restype = C.c_void_p
             self.lib.expedition_guards.argtypes = [C.c_void_p,C.POINTER(C.c_int),C.c_int]
             self.lib.expedition_guards.restype = C.c_int
-        self.handle = self.lib.action_wilderness_create() if wilderness else self.lib.action_create()
+        self.continuous=continuous
+        if continuous:
+            self.lib.action_continuous_create.argtypes=[]
+            self.lib.action_continuous_create.restype=C.c_void_p
+            self.lib.action_continuous_progress.argtypes=[C.c_void_p,C.POINTER(C.c_int),C.c_int]
+            self.lib.action_continuous_progress.restype=C.c_int
+        self.handle=self.lib.action_continuous_create() if continuous else self.lib.action_wilderness_create() if wilderness else self.lib.action_create()
         if not self.handle: raise MemoryError('action_create')
         self.tokens = list(identity_tokens) if identity_tokens is not None else [secrets.token_urlsafe(32),secrets.token_urlsafe(32)]
         self.lock = threading.Lock()
@@ -61,10 +68,10 @@ class Zone:
         self.realtime = realtime
         self.halted = False
         self.journal = None
-        self.living = LivingWorld() if living else None
+        self.living = ContinuousWorld() if continuous else LivingWorld() if living else None
         try:
             if journal_path is not None:
-                self.journal=Journal(journal_path,library,self.tokens,living=living)
+                self.journal=Journal(journal_path,library,self.tokens,living=living,continuous=continuous)
                 for tick,seqs,values in self.journal.replay():
                     self.apply_step(tick,seqs,values)
                     for i,seq in enumerate(seqs):
@@ -137,7 +144,7 @@ class Zone:
                     else:
                         state=zone.snapshot(i)
                         if zone.living and zone.living.tick>=WORLD_LIMIT: status,body=507,{'error':'world journal limit'}
-                        elif state['state'][1] or state['state'][2] or state['state'][0]>=MAX_TICKS: status,body=409,{'error':'world recovering' if zone.living else 'trial ended'}
+                        elif not zone.continuous and (state['state'][1] or state['state'][2] or state['state'][0]>=MAX_TICKS): status,body=409,{'error':'world recovering' if zone.living else 'trial ended'}
                         elif seq<=zone.accepted[i]: status,body=409,{'error':'replay'}
                         elif zone.pending[i] is not None: status,body=429,{'error':'one input per tick'}
                         else:
@@ -184,7 +191,14 @@ class Zone:
         if self.living:
             w=self.living
             if tick!=w.tick+1 or tick>WORLD_LIMIT:raise ValueError('Invalid world tick')
-            if w.rest:
+            if self.continuous:
+                if not self.lib.action_step(self.handle,(C.c_int*12)(*values)):raise RuntimeError('Continuous world step failed')
+                after=self.snapshot(0)['state']
+                if after[0]!=tick:raise RuntimeError('Continuous world tick diverged')
+                p=(C.c_int*17)()
+                if not self.lib.action_continuous_progress(self.handle,p,17):raise RuntimeError('Continuous progress failed')
+                w.observe_native(after,list(p))
+            elif w.rest:
                 if any(seqs) or any(values):raise ValueError('Input during world recovery')
                 if w.step_rest():
                     new=self.lib.action_wilderness_create()
@@ -259,9 +273,9 @@ class Zone:
 
 if __name__=='__main__':
     import argparse
-    p=argparse.ArgumentParser();p.add_argument('library');p.add_argument('--port',type=int,default=8788);p.add_argument('--preview',type=__import__('pathlib').Path);p.add_argument('--wilderness',action='store_true');p.add_argument('--living',action='store_true');p.add_argument('--journal');p.add_argument('--identity-file',type=__import__('pathlib').Path);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('library');p.add_argument('--port',type=int,default=8788);p.add_argument('--preview',type=__import__('pathlib').Path);p.add_argument('--wilderness',action='store_true');p.add_argument('--living',action='store_true');p.add_argument('--continuous',action='store_true');p.add_argument('--journal');p.add_argument('--identity-file',type=__import__('pathlib').Path);a=p.parse_args()
     identities=json.loads(a.identity_file.read_text(encoding='utf-8'))['tokens'] if a.identity_file else None
-    z=Zone(a.library,port=a.port,preview=a.preview.read_bytes() if a.preview else None,wilderness=a.wilderness,journal_path=a.journal,identity_tokens=identities,living=a.living)
+    z=Zone(a.library,port=a.port,preview=a.preview.read_bytes() if a.preview else None,wilderness=a.wilderness,journal_path=a.journal,identity_tokens=identities,living=a.living,continuous=a.continuous)
     try:
         print(json.dumps({'port':z.port,'tokens':z.tokens}),flush=True) # local operator only; keep private
         z.stop.wait()

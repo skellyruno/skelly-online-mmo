@@ -91,4 +91,15 @@ SK_API int action_layout(void* p,int* out,int count){
 #if !defined(__wasm__)
 // Opt-in native cooperative wilderness. Original action_create and WASM ABI unchanged.
 SK_API void* action_wilderness_create(){return new(std::nothrow) Dungeon(wildernessLayout(),2,true,false,true);}
+SK_API void* action_continuous_create(){return new(std::nothrow) Dungeon(wildernessLayout(),2,true,false,true,true);}
+SK_API int action_continuous_progress(void* p,int* out,int count){
+    if(!p||!out||count!=17)return 0;
+    const auto& d=*static_cast<Dungeon*>(p);if(!d.continuous())return 0;
+    out[0]=int(d.bossDeaths());out[1]=int(d.bossRest());
+    for(unsigned j=0;j<3;++j)out[2+j]=int(d.guardRest(j));
+    for(unsigned i=0;i<2;++i){
+        int* a=out+5+6*i;a[0]=int(d.heroRest(i));a[1]=int(d.bossClears(i));a[2]=d.attackBonus(i);
+        for(unsigned j=0;j<3;++j)a[3+j]=int(d.guardKills(i,j));
+    }return 1;
+}
 #endif
