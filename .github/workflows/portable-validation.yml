@@ -53,6 +53,7 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/settlement_tests.cjs
+      - run: node tests/settlement_checkpoint_tests.cjs
       - run: python3 web/build.py build-awakening.html
       - run: python3 web/build_expedition.py build-expedition.html --wasm build-expedition.wasm
       - run: cmake -S . -B build/view -DCMAKE_BUILD_TYPE=Release && cmake --build build/view --target action_zone --parallel 2

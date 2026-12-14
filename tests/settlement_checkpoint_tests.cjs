@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict');const {createSettlement}=require('../web/settlement.js');
+let checks=0;const equal=(a,b)=>{assert.deepEqual(a,b);checks++},ok=(v)=>{assert.ok(v);checks++};
+const t=createSettlement();function move(x,z){for(let i=0;i<900;i++){const s=t.snapshot(),dx=x-s.x,dz=z-s.z;if(Math.hypot(dx,dz)<.12)return;t.step(Math.abs(dx)>.06?Math.sign(dx):0,Math.abs(dz)>.06?Math.sign(dz):0)}throw Error('blocked '+x+','+z)}
+const action=(op='interact',key)=>ok(t.action(op,key));const wait=n=>{for(let i=0;i<n;i++)t.step()};
+move(11,9.7);action();move(3,9);action();wait(100);action();wait(100);action();move(11,9.7);move(20,9);action();wait(100);action();wait(100);action();move(11,9.7);move(14,13);action();move(14,9);move(17,8.7);action('craft','frame');action('craft','core');wait(25);
+const pending=JSON.parse(JSON.stringify(t.checkpoint())),copy=createSettlement();ok(copy.restore(pending));equal(copy.checkpoint(),pending);for(let i=0;i<125;i++){t.step();copy.step()}equal(copy.checkpoint(),t.checkpoint());action('claim',1);action('claim',2);equal(t.snapshot().skills.smithing,10);ok(t.snapshot().skills.gathering>=10);move(10,8);move(10,6.7);move(11,6.7);action();ok(t.snapshot().lit);move(10,6.7);move(10,13.2);move(4,13.2);action();ok(t.snapshot().house);ok(!t.action('interact'));equal(t.snapshot().items.timber,0);equal(t.snapshot().items.stone,0);
+const saved=JSON.parse(JSON.stringify(t.checkpoint()));ok(copy.restore(saved));equal(copy.checkpoint(),saved);ok(copy.snapshot().house);ok(!copy.action('interact'));
+for(const mutate of [v=>v.version=2,v=>v.x=Infinity,v=>v.x=0,v=>v.items.timber=100,v=>v.items.stone=-1,v=>v.skills.gathering=1001,v=>v.cooldowns.wood=v.ticks+101,v=>v.house=true&&!(v.lit=false),v=>v.quest=false,v=>v.jobs=[{id:1,key:'bad',timestamp:0,status:'queued',finish:0}],v=>v.jobs=[{id:1,key:'frame',timestamp:0,status:'processing',finish:0}],v=>v.items.unknown=1,v=>v.seq=-1,v=>v.jobs=null]){let bad=structuredClone(saved);mutate(bad);ok(!copy.restore(bad));equal(copy.checkpoint(),saved);}
+const dup=structuredClone(pending);dup.jobs[1].id=dup.jobs[0].id;ok(!copy.restore(dup));equal(copy.checkpoint(),saved);
+const leaked=copy.checkpoint();leaked.items.timber=99;leaked.skills.gathering=999;equal(copy.checkpoint(),saved);
+console.log(`${checks} checkpoint, progression, housing and rejection checks passed.`);
