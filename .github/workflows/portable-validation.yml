@@ -83,6 +83,14 @@ jobs:
       - run: python3 web/build_action_trial.py build-action-trial.html
       - run: node --check web/action_trial.js
       - run: node --check web/online_town.js
+      - name: Capture actual cinematic renderer scenes
+        run: node tests/capture_cinematic.cjs build/cinematic-captures
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: cinematic-renderer-captures
+          path: build/cinematic-captures
+          if-no-files-found: warn
       - run: node --check desktop/main.cjs
       - run: cmake -S . -B build/view -DCMAKE_BUILD_TYPE=Release && cmake --build build/view --target action_zone --parallel 2
       - run: python3 tests/test_resonant_parity.py build/view/libaction_zone.so build-expedition.wasm

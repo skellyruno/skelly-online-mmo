@@ -15,12 +15,12 @@ const REGIONS={
   {id:'district-exit',name:'Lantern Square',role:'district-exit',x:9,z:13,dialog:'Return to the academy entrance.'}
  ]},
  archive:{name:'Archive of Echoes · Library',chapter:11,width:17,height:15,entrance:'art-archive',spawn:[8,12],style:'archive',blocks:[[3,4],[4,4],[5,4],[11,4],[12,4],[13,4],[3,8],[4,8],[5,8],[11,8],[12,8],[13,8]],sites:[
-  {id:'archive-librarian',name:'The Inkbound Librarian',role:'academy',x:8,z:8,dialog:'The missing folio whispers from its empty shelf. Read before you wield.',color:2},
+  {id:'archive-librarian',name:'The Inkbound Librarian',role:'academy',x:8,z:8,dialog:'Seven shelves were sealed after the last bell tolled. One folio is missing; its dust outlines a name nobody remembers.',color:2},
   {id:'sealed-folio',name:'The Sealed Folio',role:'trial',x:8,z:2,dialog:'A forbidden text opens the Chamber of Ink.'},
   {id:'district-exit',name:'Lantern Square',role:'district-exit',x:8,z:13,dialog:'Return to the Archive entrance.'}
  ]},
  crypt:{name:'Under Skellyville · Catacombs',chapter:12,width:19,height:19,entrance:'ossuary-gate',spawn:[9,16],style:'crypt',blocks:[...Array.from({length:6},(_,i)=>[5+i,9]),...Array.from({length:6},(_,i)=>[5+i,5]),[4,12],[14,12],[4,3],[14,3]],sites:[
-  {id:'crypt-keeper',name:'The Grave Lantern',role:'academy',x:9,z:14,dialog:'Someone has been ringing the bells beneath the city. No living hand is near them.',color:0},
+  {id:'crypt-keeper',name:'The Grave Lantern',role:'academy',x:9,z:14,dialog:'The stones are older than the streets above. Some bear fresh scratches. Someone has been ringing the bells beneath the city, yet no living hand is near them.',color:0},
   {id:'bell-gate',name:'The Bell Below',role:'trial',x:3,z:6,dialog:'Follow the tolling into the buried bell chamber.'},
   {id:'nameless-gate',name:'The Nameless Reliquary',role:'trial',x:15,z:3,dialog:'The final seal opens only after the Bell Below is silenced.'},
   {id:'district-exit',name:'Lantern Square',role:'district-exit',x:9,z:17,dialog:'Ascend to the Ossuary Gate.'}
