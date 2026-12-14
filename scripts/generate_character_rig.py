@@ -3,7 +3,7 @@ Import/retargeting in Unreal is a separate validation gate. Not a production cha
 """
 import argparse, json, math, pathlib, struct
 from character_gait import gait
-from generate_geometry import Mesh, hood, mantle
+from generate_geometry import Mesh, hood
 from material_textures import material_maps
 
 BONES=[('Root',-1,(0,0,0)),('Pelvis',0,(0,.82,0)),('Spine',1,(0,.19,0)),('Chest',2,(0,.27,0)),('Head',3,(0,.28,0))]
@@ -53,7 +53,10 @@ def generate(path):
                     t=2*math.pi*j/8
                     ribs.vertices[idx-1]=(side*radius*math.sin(a)+side*math.sin(a)*math.cos(t),9*math.cos(a)+math.cos(a)*math.cos(t),y+math.sin(t))
             for a,b in zip(rings,rings[1:]):
-                for j in range(8):q=(j+1)%8;ribs.quad(a[j],a[q],b[q],b[j])
+                for j in range(8):
+                    q=(j+1)%8
+                    if side<0:ribs.quad(a[j],a[q],b[q],b[j])
+                    else:ribs.quad(a[q],a[j],b[j],b[q])
         mesh(ribs,3,1)
     sternum=Mesh();sternum.rings([(-26,0,-8,2.2,1.6),(-6,0,-8,3.1,1.8),(2,0,-7,2.4,1.7)],10);mesh(sternum,3,1)
     pelvis=Mesh()

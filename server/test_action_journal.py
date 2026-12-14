@@ -1,5 +1,5 @@
 """Recovery, durable exact C++ state and authenticated sequence continuity."""
-import http.client,json,pathlib,secrets,sqlite3,sys,tempfile
+import http.client,json,pathlib,secrets,sqlite3,sys,tempfile,time
 from action_zone import Zone
 from action_journal import Journal
 lib=sys.argv[1]
@@ -38,6 +38,13 @@ with tempfile.TemporaryDirectory() as temp:
         z.advance()
         assert req()[1]['applied']==21
         assert req(token='x'*43)[0]==401
+    finally:z.close()
+    z=Zone(lib,realtime=True,wilderness=True,journal_path=path,identity_tokens=tokens)
+    try:
+        start=req()[1]['state'][0]
+        deadline=time.monotonic()+3
+        while req()[1]['state'][0]<start+3 and time.monotonic()<deadline:time.sleep(.05)
+        assert req()[1]['state'][0]>=start+3 and not z.halted
     finally:z.close()
     try:
         bad=Zone(lib,realtime=False,wilderness=True,journal_path=path,identity_tokens=tokens[::-1])

@@ -29,7 +29,7 @@ class Journal:
         self.db=None
         try:
             self.lock.execute('BEGIN IMMEDIATE')
-            self.db=sqlite3.connect(path,timeout=0,isolation_level=None)
+            self.db=sqlite3.connect(path,timeout=0,isolation_level=None,check_same_thread=False)
             self.db.execute('PRAGMA journal_mode=WAL')
             self.db.execute('PRAGMA synchronous=FULL')
             digest=hashlib.sha256()
