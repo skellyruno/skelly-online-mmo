@@ -1,10 +1,14 @@
 #pragma once
 // Original fixed-step action encounter. Separate from the versioned campaign/save protocol.
 // Units: centimetres; tick: 50 ms. Server/host owns time, collision, damage and rewards.
+#if defined(__wasm__)
+#include "ActionWasmStd.h"
+#else
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdlib>
+#endif
 namespace skelly::action {
 struct Vec { int x=0,y=0; };
 constexpr int cell=200, radius=30, maxSide=64;
@@ -42,13 +46,13 @@ inline Layout expeditionLayout(){
 }
 inline Vec centre(Vec p){return {p.x*cell,p.y*cell};}
 inline int index(int x){return (x+cell/2)/cell;}
-struct Input {int x=0,y=0;bool strike=false,dodge=false,interact=false,waltz=false;};
-struct Hero {Vec pos{};int hp=100,pulse=100;unsigned shards=0,cooldown=0,invulnerable=0,waltzReady=0;bool contributed=false;};
+struct Input {int x=0,y=0;bool strike=false,dodge=false,interact=false,waltz=false;unsigned note=0;};
+struct Hero {Vec pos{};int hp=100,pulse=100;unsigned shards=0,cooldown=0,invulnerable=0,waltzReady=0;bool contributed=false;unsigned resonance=100,phrase=0,phraseAge=0,artCooldown=0,lastArt=0,artsCast=0,artResult=0;};
 struct Boss {Vec pos{},warning{};int hp=0,maxHP=0,phase=1,warningPhase=1;unsigned telegraph=0,recovery=0;int target=-1;};
 enum class GuardState : unsigned { idle, chase, windup, recovery, returning, dead };
 struct Guard {Vec pos{},home{},warning{};int hp=0,maxHP=0,damage=0,range=0,target=-1;unsigned timer=0;GuardState state=GuardState::idle;};
 class Dungeon {
-    Layout map_; std::array<Hero,2> heroes_{};Boss boss_{};unsigned count_=1;std::uint64_t ticks_=0;unsigned waltzCooldown_=0,waltzes_=0;bool victory_=false,expedition_=false; std::array<Guard,3> guards_{};
+    Layout map_; std::array<Hero,2> heroes_{};Boss boss_{};unsigned count_=1;std::uint64_t ticks_=0;unsigned waltzCooldown_=0,waltzes_=0;bool victory_=false,expedition_=false,resonant_=false; std::array<Guard,3> guards_{};
     bool clear(Vec p)const{
         if(p.x < -cell/2+radius || p.y < -cell/2+radius || p.x >= map_.width*cell-cell/2-radius || p.y >= map_.height*cell-cell/2-radius)return false;
         return map_.open(index(p.x-radius),index(p.y-radius))&&map_.open(index(p.x+radius),index(p.y-radius))&&map_.open(index(p.x-radius),index(p.y+radius))&&map_.open(index(p.x+radius),index(p.y+radius));
@@ -102,14 +106,37 @@ class Dungeon {
         auto& g=guards_[std::size_t(target)];g.hp=std::max(0,g.hp-24);h.pulse-=6;h.cooldown=10;h.contributed=true;
         if(!g.hp){g.state=GuardState::dead;g.timer=0;g.target=-1;}return true;
     }
+    // Three-note arts are optional and only enabled in the new local expedition.
+    // No changes to legacy network input, saved characters, or basic strike balance.
+    void note(Hero& h,unsigned n){
+        if(!resonant_||n<1||n>4)return;
+        h.artResult=0;
+        unsigned phrase=h.phrase*10+n;
+        const auto prefix=[](unsigned p){return p==1||p==12||p==2||p==23||p==3||p==31;};
+        unsigned art=phrase==123?1u:phrase==232?2u:phrase==314?3u:0u;
+        if(!art){h.phrase=prefix(phrase)?phrase:prefix(n)?n:0;h.phraseAge=h.phrase?60u:0u;return;}
+        h.phrase=0;h.phraseAge=0;
+        const unsigned cost=art==1?20u:art==2?25u:30u;
+        if((art==2&&!(h.shards&1))||(art==3&&(h.shards&3)!=3)){h.artResult=2;return;}
+        if(h.artCooldown||h.resonance<cost){h.artResult=3;return;}
+        if(art==1){
+            std::int64_t best=550*550+1;int target=-1;
+            for(unsigned j=0;j<guards_.size();++j){const auto& g=guards_[j];const auto d=dist2(h.pos,g.pos);if(g.hp&&d<best&&sight(h.pos,g.pos)){best=d;target=int(j);}}
+            if(target>=0){auto& g=guards_[std::size_t(target)];g.hp=std::max(0,g.hp-36);h.contributed=true;if(!g.hp){g.state=GuardState::dead;g.timer=0;g.target=-1;}}
+            else if(ready(h)&&dist2(h.pos,boss_.pos)<=550*550&&sight(h.pos,boss_.pos))hit(h,36);
+            else {h.artResult=4;return;}
+        }else if(art==2)h.invulnerable=std::max(h.invulnerable,20u);
+        else h.hp=std::min(100,h.hp+22);
+        h.resonance-=cost;h.artCooldown=art==1?30u:60u;h.lastArt=art;++h.artsCast;h.artResult=1;
+    }
     bool ready(const Hero& h)const{return h.hp>0&&h.shards==7;}
     void hit(Hero& h,int d){h.contributed=true;boss_.hp=std::max(0,boss_.hp-d);if(!boss_.hp){victory_=true;boss_.telegraph=0;boss_.target=-1;}else boss_.phase=boss_.hp*3<=boss_.maxHP?3:boss_.hp*3<=boss_.maxHP*2?2:1;}
 public:
     explicit Dungeon(unsigned players=1):Dungeon(defaultLayout(),players){}
-    Dungeon(const Layout& m,unsigned players=1,bool expedition=false):map_(m.valid()?m:defaultLayout()),count_(std::clamp(players,1u,2u)),expedition_(expedition){for(auto& h:heroes_)h.pos=centre(map_.spawn);boss_.pos=centre(map_.guardian);boss_.hp=boss_.maxHP=map_.guardianHP;
+    Dungeon(const Layout& m,unsigned players=1,bool expedition=false,bool resonant=false):map_(m.valid()?m:defaultLayout()),count_(std::clamp(players,1u,2u)),expedition_(expedition),resonant_(expedition&&resonant){for(auto& h:heroes_)h.pos=centre(map_.spawn);boss_.pos=centre(map_.guardian);boss_.hp=boss_.maxHP=map_.guardianHP;
         if(expedition_)for(unsigned j=0;j<guards_.size();++j){auto& g=guards_[j];g.home=g.pos=centre(map_.objectives[j]);g.hp=g.maxHP=72+int(j)*24;g.damage=10+int(j)*3;g.range=160+int(j)*45;}
     }
-    unsigned players()const{return count_;}bool expedition()const{return expedition_;}const std::array<Guard,3>& guards()const{return guards_;}
+    unsigned players()const{return count_;}bool expedition()const{return expedition_;}bool resonant()const{return resonant_;}const std::array<Guard,3>& guards()const{return guards_;}
     unsigned guardsDefeated()const{unsigned n=0;if(expedition_)for(const auto& g:guards_)if(!g.hp)++n;return n;}
     const Layout& layout()const{return map_;} const Hero& hero(unsigned i)const{return heroes_.at(i);}const Boss& boss()const{return boss_;} bool victory()const{return victory_;} unsigned waltzes()const{return waltzes_;}std::uint64_t ticks()const{return ticks_;}
     int reward(unsigned i)const{return i<count_&&victory_&&heroes_[i].contributed?1:0;}
@@ -121,13 +148,16 @@ public:
         ++ticks_;if(waltzCooldown_)--waltzCooldown_;
         for(unsigned i=0;i<count_;++i){auto& h=heroes_[i];const auto& in=inputs[i];if(h.cooldown)--h.cooldown;if(h.invulnerable)--h.invulnerable;if(h.waltzReady)--h.waltzReady;if(!h.hp)continue;
             if(ticks_%5==0)h.pulse=std::min(100,h.pulse+2);
+            if(resonant_){if(h.artCooldown)--h.artCooldown;if(h.phraseAge&&!--h.phraseAge)h.phrase=0;if(ticks_%5==0)h.resonance=std::min(100u,h.resonance+1);}
+
             int x=std::clamp(in.x,-1,1),y=std::clamp(in.y,-1,1);int speed=x&&y?11:16;
             if(in.dodge&&!h.invulnerable&&h.pulse>=10){h.pulse-=10;h.invulnerable=9;speed*=3;}
             move(h.pos,x*speed,y*speed);
             if(in.interact){
-                if(expedition_&&dist2(h.pos,centre(map_.spawn))<=130*130){h.hp=100;h.pulse=100;}
-                for(unsigned j=0;j<3;++j)if((!expedition_||!guards_[j].hp)&&dist2(h.pos,centre(map_.objectives[j]))<=130*130)h.shards|=1u<<j;
+                if(expedition_&&dist2(h.pos,centre(map_.spawn))<=130*130){h.hp=100;h.pulse=100;if(resonant_)h.resonance=100;}
+                for(unsigned j=0;j<3;++j)if((!expedition_||!guards_[j].hp)&&(!resonant_||(h.shards&((1u<<j)-1u))==((1u<<j)-1u))&&dist2(h.pos,centre(map_.objectives[j]))<=130*130)h.shards|=1u<<j;
             }
+            if(resonant_&&in.note){note(h,in.note);if(victory_)break;}
             if(in.strike&&!h.cooldown&&h.pulse>=6&&strikeGuard(h))continue;
             if(!ready(h)||victory_)continue;
             if(in.strike&&!h.cooldown&&h.pulse>=6&&dist2(h.pos,boss_.pos)<=420*420&&sight(h.pos,boss_.pos)){h.pulse-=6;h.cooldown=10;hit(h,24);}

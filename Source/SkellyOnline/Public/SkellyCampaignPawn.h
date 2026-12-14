@@ -39,6 +39,7 @@ public:
     bool IsActionDuo() const {return bActionDuo;}
     bool IsActionOnline() const {return bActionOnline;}
     bool IsExpedition() const {return bExpedition;}
+    bool IsResonant() const {return bExpedition&&ActionRun.resonant();}
     unsigned ExpeditionGuardsDefeated() const {return ActionRun.guardsDefeated();}
     bool ActionReady() const;
     FString ActionStatus() const;
@@ -88,6 +89,7 @@ private:
     void TickActionOnline(float Delta);
     skelly::action::Dungeon ActionRun;
     std::array<skelly::action::Input,2> ActionInputs{};
+    TArray<unsigned> ActionNotes;
     std::array<bool,2> ActionStrikeQueued{};
     double ActionAccumulator=0;
     void RefreshAction(bool Rebuild);

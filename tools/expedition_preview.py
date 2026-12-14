@@ -37,11 +37,11 @@ def build_page(game, token, manual=False):
         models={}
         for path in generate(pathlib.Path(temp)/'geometry').glob('*.obj'):
             v=[];f=[]
-            for line in path.read_text().splitlines():
+            for line in path.read_text(encoding="utf-8").splitlines():
                 if line.startswith('v '):v.append([float(x) for x in line.split()[1:]])
                 elif line.startswith('f '):f.append([int(x)-1 for x in line.split()[1:]])
             models[path.stem]={'v':v,'f':f}
-    page=(ROOT/'web/expedition.html').read_text().replace('/*WORLD3D*/',(ROOT/'web/world3d.js').read_text()).replace('/*ASSETS*/',json.dumps(models,separators=(',',':'))).replace('/*LAYOUT*/',json.dumps(game.layout(),separators=(',',':'))).replace('/*TOKEN*/',token).replace('/*MANUAL*/',json.dumps(manual)).encode()
+    page=(ROOT/'web/expedition.html').read_text(encoding="utf-8").replace('/*WORLD3D*/',(ROOT/'web/world3d.js').read_text(encoding="utf-8")).replace('/*ASSETS*/',json.dumps(models,separators=(',',':'))).replace('/*LAYOUT*/',json.dumps(game.layout(),separators=(',',':'))).replace('/*OFFLINE_JS*/','').replace('/*EXPEDITION_WASM*/','').replace('/*TOKEN*/',token).replace('/*MANUAL*/',json.dumps(manual)).encode()
     return page
 
 def serve(library,port=0,manual=False):

@@ -1,0 +1,21 @@
+"""Compile the same native encounter source to a self-contained offline preview."""
+import argparse, base64, json, pathlib, subprocess, sys, tempfile
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'scripts'))
+from generate_geometry import generate
+p=argparse.ArgumentParser(description=__doc__)
+p.add_argument('output',type=pathlib.Path);p.add_argument('--clang',default='clang++');p.add_argument('--wasm',type=pathlib.Path);p.add_argument('--manual',action='store_true');args=p.parse_args()
+with tempfile.TemporaryDirectory() as tmp:
+    folder=pathlib.Path(tmp);wasm=args.wasm or folder/'expedition.wasm'
+    exports=['__wasm_call_ctors','action_buffer','expedition_resonant_create','expedition_resonant_step','action_snapshot','expedition_layout','expedition_guards','expedition_resonance']
+    subprocess.run([args.clang,'--target=wasm32','-std=c++17','-O2','-ffreestanding','-fno-exceptions','-fno-rtti','-fno-builtin','-nostdlib','-I'+str(ROOT/'Source/SkellyOnline/Public'),str(ROOT/'server/action_bridge.cpp'),'-Wl,--no-entry','-Wl,-z,stack-size=262144',*['-Wl,--export='+x for x in exports],'-o',str(wasm)],check=True)
+    models={}
+    for path in generate(folder/'geometry').glob('*.obj'):
+        v=[];f=[]
+        for line in path.read_text(encoding='utf-8').splitlines():
+            if line.startswith('v '):v.append([float(x) for x in line.split()[1:]])
+            elif line.startswith('f '):f.append([int(x)-1 for x in line.split()[1:]])
+        models[path.stem]={'v':v,'f':f}
+    page=(ROOT/'web/expedition.html').read_text(encoding='utf-8')
+    for key,value in [('WORLD3D',(ROOT/'web/world3d.js').read_text(encoding='utf-8')),('OFFLINE_JS',(ROOT/'web/expedition_offline.js').read_text(encoding='utf-8')),('EXPEDITION_WASM',base64.b64encode(wasm.read_bytes()).decode('ascii')),('LAYOUT','null'),('ASSETS',json.dumps(models,separators=(',',':'))),('TOKEN',''),('MANUAL',json.dumps(args.manual))]:page=page.replace('/*'+key+'*/',value)
+    args.output.write_text(page,encoding='utf-8')

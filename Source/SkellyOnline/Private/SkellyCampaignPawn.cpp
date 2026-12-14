@@ -134,7 +134,7 @@ void ASkellyCampaignPawn::BeginPlay(){
                 const FTCHARToUTF8 Utf(*Text);Valid=skelly::action::readLayout(std::string_view(Utf.Get(),static_cast<std::size_t>(Utf.Length())),Map);}
             if(!Valid){UE_LOG(LogTemp,Error,TEXT("SKELLY_ACTION_MAP_INVALID"));FPlatformMisc::RequestExitWithStatus(false,1);return;}
         }
-        ActionRun=skelly::action::Dungeon(Map,(bActionDuo||bActionOnline)?2u:1u,bExpedition);
+        ActionRun=skelly::action::Dungeon(Map,(bActionDuo||bActionOnline)?2u:1u,bExpedition,bExpedition&&FParse::Param(FCommandLine::Get(),TEXT("SkellyResonant")));
         if(bActionOnline){int32 Port=8788;FParse::Value(FCommandLine::Get(),TEXT("SkellyPort="),Port);ActionClient=MakeShared<FSkellyActionClient>();if(!ActionClient->Configure(Port,FPlatformMisc::GetEnvironmentVariable(TEXT("SKELLY_ACTION_TOKEN"))))ActionClient.Reset();}
     }
     if(bOnlineMode){int32 Port=8787;FParse::Value(FCommandLine::Get(),TEXT("SkellyPort="),Port);
@@ -231,7 +231,7 @@ void ASkellyCampaignPawn::TickAction(float Delta){
     auto& P=ActionInputs[0];P.x=int(Key(EKeys::D)||Key(EKeys::Right))-int(Key(EKeys::A)||Key(EKeys::Left));P.y=int(Key(EKeys::S)||Key(EKeys::Down))-int(Key(EKeys::W)||Key(EKeys::Up));const bool FirstHeld=Key(EKeys::F);P.strike=FirstHeld||ActionStrikeQueued[0];
     if(bActionDuo){auto& Q=ActionInputs[1];Q.x=int(Key(EKeys::L))-int(Key(EKeys::J));Q.y=int(Key(EKeys::K))-int(Key(EKeys::I));Q.strike=Key(EKeys::U)||ActionStrikeQueued[1];}
     ActionAccumulator+=FMath::Clamp(double(Delta),0.,.25);bool Changed=false;
-    while(ActionAccumulator>=.05){ActionAccumulator-=.05;ActionRun.step(ActionInputs);Changed=true;for(auto& In:ActionInputs){In.dodge=false;In.interact=false;In.waltz=false;}ActionStrikeQueued={};ActionInputs[0].strike=FirstHeld;ActionInputs[1].strike=bActionDuo&&Key(EKeys::U);}
+    while(ActionAccumulator>=.05){ActionAccumulator-=.05;if(ActionNotes.Num()>0){ActionInputs[0].note=ActionNotes[0];ActionNotes.RemoveAt(0);}ActionRun.step(ActionInputs);Changed=true;for(auto& In:ActionInputs){In.dodge=false;In.interact=false;In.waltz=false;In.note=0;}ActionStrikeQueued={};ActionInputs[0].strike=FirstHeld;ActionInputs[1].strike=bActionDuo&&Key(EKeys::U);}
     if(Changed)RefreshAction(false);
 }
 void ASkellyCampaignPawn::Waltz(){if(bActionMode)ActionInputs[0].waltz=true;}
@@ -298,7 +298,7 @@ void ASkellyCampaignPawn::StartScore(){
 }
 void ASkellyCampaignPawn::UpdateScore(float Delta){
     if(ScoreLayers.Num()!=3)return;bool Combat=false,Ritual=false;
-    if(bActionMode){Combat=ActionReady()&&ActionHero(0).shards==7&&!ActionVictory()&&!ActionDefeated();if(bExpedition)for(const auto& G:ActionRun.guards())if(G.hp>0&&(G.state==skelly::action::GuardState::chase||G.state==skelly::action::GuardState::windup))Combat=true;Ritual=ActionReady()&&ActionHero(0).waltzReady>0;}
+    if(bActionMode){Combat=ActionReady()&&ActionHero(0).shards==7&&!ActionVictory()&&!ActionDefeated();if(bExpedition)for(const auto& G:ActionRun.guards())if(G.hp>0&&(G.state==skelly::action::GuardState::chase||G.state==skelly::action::GuardState::windup))Combat=true;Ritual=ActionReady()&&(ActionHero(0).waltzReady>0||(IsResonant()&&(ActionHero(0).phrase>0||ActionHero(0).artCooldown>20)));}
     else if(bOnlineMode){if(Zone&&Zone->View().ready()){const auto& S=Zone->View().state();const auto& P=S.actors[S.self];Combat=P.stage==2&&S.enemyHp>0&&P.hp>0;Ritual=S.chapter>0&&P.stage==1&&P.shards==3&&!P.seal&&distance(P.pos,S.markers[2])==0;}}
     else{const auto& C=Session.campaign();const auto& W=C.world();const auto& P=W.player(0);Combat=P.stage==2&&W.enemy_hp()>0&&P.hp>0;Ritual=C.chapter()>0&&P.stage==1&&P.collected==3&&!P.seal&&distance(P.pos,W.marker(2))==0;}
     Score.update(Delta,Combat,Ritual);for(int32 I=0;I<3;++I)if(ScoreLayers[I])ScoreLayers[I]->SetVolumeMultiplier(Score.gains[I]);
@@ -338,7 +338,7 @@ void ASkellyCampaignPawn::Tick(float Delta){
     NextAction=Now+.45;LastResult=int32(Session.act(A,Note));Refresh(A==Action::respawn);
     if(A==Action::interact||A==Action::respawn||Session.count()-LastSavedCount>=12)SaveCheckpoint();
 }
-void ASkellyCampaignPawn::Act(Action A,int Note){if(!GetWorld()||GetNetMode()!=NM_Standalone)return;if(bActionMode){if(!bActionOnline&&A==Action::respawn&&(ActionRun.victory()||ActionRun.defeated())){ActionRun=skelly::action::Dungeon(ActionRun.layout(),bActionDuo?2u:1u,bExpedition);ActionInputs={};ActionStrikeQueued={};ActionAccumulator=0;RefreshAction(true);}else if(A==Action::pulse)ActionStrikeQueued[0]=true;else if(A==Action::interact)ActionInputs[0].interact=true;else if(A==Action::dodge)ActionInputs[0].dodge=true;return;}if(bOnlineMode&&(!Zone||Zone->View().needsSync()||Zone->View().state().complete))return;InputBuffer.push(A,Note);}
+void ASkellyCampaignPawn::Act(Action A,int Note){if(!GetWorld()||GetNetMode()!=NM_Standalone)return;if(bActionMode){if(!bActionOnline&&A==Action::respawn&&(ActionRun.victory()||ActionRun.defeated())){ActionRun=skelly::action::Dungeon(ActionRun.layout(),bActionDuo?2u:1u,bExpedition,bExpedition&&FParse::Param(FCommandLine::Get(),TEXT("SkellyResonant")));ActionInputs={};ActionNotes.Reset();ActionStrikeQueued={};ActionAccumulator=0;RefreshAction(true);}else if(A==Action::pulse)ActionStrikeQueued[0]=true;else if(A==Action::interact)ActionInputs[0].interact=true;else if(A==Action::dodge)ActionInputs[0].dodge=true;else if(A==Action::note&&IsResonant()&&Note>=0&&Note<4&&ActionNotes.Num()<8)ActionNotes.Add(unsigned(Note+1));return;}if(bOnlineMode&&(!Zone||Zone->View().needsSync()||Zone->View().state().complete))return;InputBuffer.push(A,Note);}
 void ASkellyCampaignPawn::SetupPlayerInputComponent(UInputComponent* Input){Super::SetupPlayerInputComponent(Input);
 #define B(Key,Fn) Input->BindKey(EKeys::Key,IE_Pressed,this,&ASkellyCampaignPawn::Fn)
     B(W,North);B(S,South);B(A,West);B(D,East);B(Up,North);B(Down,South);B(Left,West);B(Right,East);B(E,Interact);B(F,Pulse);B(SpaceBar,Dodge);B(R,Rest);B(T,Return);B(Period,Wait);B(One,N0);B(Two,N1);B(Three,N2);B(Four,N3);B(Five,N4);B(Six,N5);B(Seven,N6);B(Eight,N7);B(Nine,N8);B(Zero,N9);B(Hyphen,N10);B(Equals,N11);B(G,Waltz);B(U,PartnerStrike);B(P,PartnerInteract);B(O,PartnerDodge);B(H,PartnerWaltz);
@@ -371,6 +371,11 @@ void ASkellyCampaignHUD::DrawHUD(){Super::DrawHUD();const auto* P=Cast<ASkellyCa
         }
         DrawText(TEXT("WASD move | F strike | Space dodge | E interact | G Waltz"),FLinearColor(.85,.92,.85),24,Height-24,GEngine->GetSmallFont(),.9);
         if(P->IsExpedition())DrawText(FString::Printf(TEXT("Wardens %u/3 | E at sanctuary restores HP and Pulse"),P->ExpeditionGuardsDefeated()),FLinearColor(.85,.76,.5),24,118,GEngine->GetSmallFont(),.95);
+        if(P->IsResonant()){
+            const float ArtY=Height-168;DrawRect(FLinearColor(.015,.025,.02,.88),12,ArtY,Panel,65);
+            DrawText(FString::Printf(TEXT("Resonance %u | Phrase %u | Arts %u"),H.resonance,H.phrase,H.artsCast),FLinearColor(.55,.95,.83),24,ArtY+6,GEngine->GetSmallFont(),.95);
+            DrawText(TEXT("1 2 3 Echo | 2 3 2 Ward | 3 1 4 Runa"),FLinearColor(.85,.92,.85),24,ArtY+29,GEngine->GetSmallFont(),.85);
+        }
         if(P->IsActionOnline())DrawText(P->ActionStatus(),FLinearColor(.65,.8,1),24,118,GEngine->GetSmallFont(),.95);
         else if(P->IsActionDuo())DrawText(FString::Printf(TEXT("Partner HP %d | IJKL move | U strike | O dodge | P interact | H Waltz"),P->ActionHero(1).hp),FLinearColor(.65,.8,1),24,P->IsExpedition()?143:118,GEngine->GetSmallFont(),.95);
         return;

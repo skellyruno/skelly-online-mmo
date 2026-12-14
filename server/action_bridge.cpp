@@ -1,19 +1,55 @@
 // C ABI for the existing continuous-action simulation. Server-only, one party per handle.
 #include "ActionDungeon.h"
+#if !defined(__wasm__)
 #include <new>
+#endif
 #if defined(_WIN32)
 #define SK_API extern "C" __declspec(dllexport)
 #else
 #define SK_API extern "C" __attribute__((visibility("default")))
 #endif
 using namespace skelly::action;
+#if defined(__wasm__)
+// Offline preview uses one static instance. Native server handles remain heap allocated.
+static Dungeon wasmDungeon;
+static int wasmBuffer[800];
+SK_API int* action_buffer(){return wasmBuffer;}
+SK_API void* action_create(){wasmDungeon=Dungeon(2);return &wasmDungeon;}
+SK_API void action_destroy(void*){}
+extern "C" void* memcpy(void* dst,const void* src,unsigned n){auto* d=(unsigned char*)dst;auto* s=(const unsigned char*)src;for(unsigned i=0;i<n;++i)d[i]=s[i];return dst;}
+extern "C" void* memset(void* dst,int v,unsigned n){auto* d=(unsigned char*)dst;for(unsigned i=0;i<n;++i)d[i]=(unsigned char)v;return dst;}
+#else
 SK_API void* action_create(){return new(std::nothrow) Dungeon(2);}
 SK_API void action_destroy(void* p){delete static_cast<Dungeon*>(p);}
+#endif
 SK_API int action_step(void* p,const int* v){if(!p||!v)return 0;std::array<Input,2> in{};for(unsigned i=0;i<2;++i){const int* a=v+6*i;if(a[0]<-1||a[0]>1||a[1]<-1||a[1]>1)return 0;for(unsigned j=2;j<6;++j)if(a[j]<0||a[j]>1)return 0;in[i]={a[0],a[1],a[2]!=0,a[3]!=0,a[4]!=0,a[5]!=0};}static_cast<Dungeon*>(p)->step(in);return 1;}
 // Protocol v1: 6 header, 2 x 10 hero, 11 boss integers. No pointers on the wire.
 SK_API int action_snapshot(void* p,int* out,int count){if(!p||!out||count!=37)return 0;const auto& d=*static_cast<Dungeon*>(p);if(d.ticks()>2147483647u)return 0;out[0]=int(d.ticks());out[1]=d.victory();out[2]=d.defeated();out[3]=int(d.waltzes());out[4]=d.warningRadius();out[5]=int(d.players());for(unsigned i=0;i<2;++i){const auto& h=d.hero(i);int* a=out+6+10*i;a[0]=h.pos.x;a[1]=h.pos.y;a[2]=h.hp;a[3]=h.pulse;a[4]=int(h.shards);a[5]=int(h.cooldown);a[6]=int(h.invulnerable);a[7]=int(h.waltzReady);a[8]=h.contributed;a[9]=d.reward(i);}const auto& b=d.boss();int* a=out+26;a[0]=b.pos.x;a[1]=b.pos.y;a[2]=b.warning.x;a[3]=b.warning.y;a[4]=b.hp;a[5]=b.maxHP;a[6]=b.phase;a[7]=b.warningPhase;a[8]=int(b.telegraph);a[9]=int(b.recovery);a[10]=b.target;return 1;}
 // Optional offline expedition presentation ABI. Legacy network protocol stays v1.
-SK_API void* expedition_create(){return new(std::nothrow) Dungeon(expeditionLayout(),1,true);}
+SK_API void* expedition_create(){
+#if defined(__wasm__)
+    wasmDungeon=Dungeon(expeditionLayout(),1,true);return &wasmDungeon;
+#else
+    return new(std::nothrow) Dungeon(expeditionLayout(),1,true);
+#endif
+}
+SK_API void* expedition_resonant_create(){
+#if defined(__wasm__)
+    wasmDungeon=Dungeon(expeditionLayout(),1,true,true);return &wasmDungeon;
+#else
+    return new(std::nothrow) Dungeon(expeditionLayout(),1,true,true);
+#endif
+}
+SK_API int expedition_resonant_step(void* p,const int* v){
+    if(!p||!v||!static_cast<Dungeon*>(p)->resonant()||v[0]<-1||v[0]>1||v[1]<-1||v[1]>1||v[6]<0||v[6]>4)return 0;
+    for(unsigned j=2;j<6;++j)if(v[j]<0||v[j]>1)return 0;
+    static_cast<Dungeon*>(p)->step({Input{v[0],v[1],v[2]!=0,v[3]!=0,v[4]!=0,v[5]!=0,unsigned(v[6])},Input{}});return 1;
+}
+SK_API int expedition_resonance(void* p,int* out,int count){
+    if(!p||!out||count!=7||!static_cast<Dungeon*>(p)->resonant())return 0;
+    const auto& h=static_cast<Dungeon*>(p)->hero(0);
+    out[0]=int(h.resonance);out[1]=int(h.phrase);out[2]=int(h.phraseAge);out[3]=int(h.artCooldown);out[4]=int(h.lastArt);out[5]=int(h.artsCast);out[6]=int(h.artResult);return 1;
+}
 SK_API int expedition_layout(void* p,int* out,int count){
     if(!p||!out)return 0;
     const auto& d=*static_cast<Dungeon*>(p);if(!d.expedition())return 0;
