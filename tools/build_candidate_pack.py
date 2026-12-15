@@ -15,7 +15,7 @@ def build(source):
             if p.endswith('_LOD0.glb') and p.split('/')[1] in ['masters','enemies','summons']:
                 name=p.split('/')[2];models[name]=get(p);models[name+'-low']=get(p.replace('_LOD0','_LOD1'))
             if p.endswith('.glb') and '/familiars/' in p:models[pathlib.Path(p).stem.lower()]=get(p)
-            if p.endswith('.glb') and p.split('/')[1]=='environment' and pathlib.Path(p).stem in ['gothic_fluted_pillar','gothic_pointed_archway','gothic_wall_lancet','archive_bookshelf','catacomb_sarcophagus','gothic_floor_tile','gothic_lantern_post','archive_lectern','catacomb_ritual_brazier','ritual_dais_floor']:models[pathlib.Path(p).stem]=get(p)
+            if p.endswith('.glb') and p.split('/')[1]=='environment' and pathlib.Path(p).stem in ['gothic_fluted_pillar','gothic_pointed_archway','gothic_wall_lancet','archive_bookshelf','catacomb_sarcophagus','gothic_floor_tile','gothic_lantern_post','archive_lectern','catacomb_ritual_brazier','ritual_dais_floor','gothic_ribbed_vault','hollowwood_gnarled_tree','graveyard_headstone','ruined_causeway_arch']:models[pathlib.Path(p).stem]=get(p)
             if p.endswith('.wav') and ('/spells/' in p or '/summons/' in p):audio[p.split('Candidates/audio/')[1].removesuffix('.wav')]=get(p)
         return {'models':models,'audio':audio,'source':manifest['release']}
 if __name__=='__main__':

@@ -17,7 +17,7 @@ function init(db,clock=()=>performance.now()){
   const keys=Object.keys(c).sort().join(',');
   const movement=c.op==='step'&&keys==='dx,dz,op,sequence'&&[-1,0,1].includes(c.dx)&&[-1,0,1].includes(c.dz);
   const simple=['interact','enter','exit','district-enter','district-exit'].includes(c.op)&&keys==='op,sequence';
-  const keyed=keys==='key,op,sequence'&&((['craft','trade','furnish'].includes(c.op)&&typeof c.key==='string'&&c.key.length<=32)||(c.op==='claim'&&Number.isSafeInteger(c.key)&&c.key>0&&c.key<=LIMIT));
+  const keyed=keys==='key,op,sequence'&&((['craft','trade','furnish','dialogue'].includes(c.op)&&typeof c.key==='string'&&c.key.length<=32)||(c.op==='claim'&&Number.isSafeInteger(c.key)&&c.key>0&&c.key<=LIMIT));
   if(!movement&&!simple&&!keyed)return {status:400,error:'invalid settlement command'};
   const {town,sequence}=read(id);
   if(c.sequence!==sequence+1)return {status:409,error:'sequence mismatch',sequence};

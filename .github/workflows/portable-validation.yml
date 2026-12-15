@@ -80,6 +80,7 @@ jobs:
       - run: node tests/ritual_presentation_tests.cjs
       - run: node tests/r46_render_tests.cjs
       - run: node tests/r47_scene_tests.cjs
+      - run: node tests/r49_scene_tests.cjs
       - run: python3 web/build.py build-awakening.html
       - run: python3 web/build_expedition.py build-expedition.html --wasm build-expedition.wasm
       - run: python3 tests/test_offline_package.py build-expedition.html
@@ -97,6 +98,7 @@ jobs:
       - run: node server/test_academy.cjs
       - run: node server/test_city_regions.cjs
       - run: node server/test_city_discoveries.cjs
+      - run: node server/test_city_conversations.cjs
       - run: node server/test_campaign_balance.cjs
       - run: node server/test_ritual_codex.cjs
       - run: node server/test_ritual_loadout.cjs
