@@ -78,6 +78,7 @@ jobs:
       - run: node tests/workshop_tests.cjs
       - run: node tests/world_lighting_tests.cjs
       - run: node tests/ritual_presentation_tests.cjs
+      - run: node tests/r46_render_tests.cjs
       - run: python3 web/build.py build-awakening.html
       - run: python3 web/build_expedition.py build-expedition.html --wasm build-expedition.wasm
       - run: python3 tests/test_offline_package.py build-expedition.html

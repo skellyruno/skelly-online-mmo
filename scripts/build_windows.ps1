@@ -1,4 +1,4 @@
-param([string]$EngineRoot=$env:UE_ROOT,[string]$Output='',[switch]$IncludeRigCandidate)
+param([string]$EngineRoot=$env:UE_ROOT,[string]$Output='',[switch]$IncludeRigCandidate,[string]$CandidatePack='')
 $ErrorActionPreference='Stop'
 $Project=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (!$EngineRoot) {
@@ -36,6 +36,18 @@ if ($IncludeRigCandidate) {
     Invoke-Checked $Editor @($Uproject,'-run=pythonscript',"-script=$(Join-Path $PSScriptRoot 'import_rig_candidate.py')",'-unattended','-nullrhi','-nosplash',"-abslog=$RigLog")
     if (!(Test-Path $RigLog) -or !(Select-String -LiteralPath $RigLog -SimpleMatch 'SKELLY_RIG_CANDIDATE_READY mesh=1 clips=6' -Quiet)) {throw "Skeletal candidate import failed: $RigLog"}
     foreach($Asset in @('Returned','Idle','Walk','Run','Cast','Dodge','Hit')) {if (!(Test-Path (Join-Path $Project "Content/Generated/Awakening/Character/$Asset.uasset"))) {throw "Required rig asset missing: $Asset"}}
+}
+
+# Qualification only: original native map still uses its approved assets.
+if ($CandidatePack) {
+    $CandidatePath=(Resolve-Path $CandidatePack).Path
+    $CandidateLog=Join-Path $ImportDir ('r44-candidates-'+[guid]::NewGuid().ToString()+'.log')
+    $PreviousPack=$env:SKELL_R44_ASSET_PACK
+    try {
+        $env:SKELL_R44_ASSET_PACK=$CandidatePath
+        Invoke-Checked $Editor @($Uproject,'-run=pythonscript',"-script=$(Join-Path $PSScriptRoot 'import_r44_candidates.py')",'-unattended','-nullrhi','-nosplash',"-abslog=$CandidateLog")
+        if (!(Test-Path $CandidateLog) -or !(Select-String -LiteralPath $CandidateLog -SimpleMatch 'SKELL_R44_CANDIDATES_QUALIFIED' -Quiet)) {throw "Candidate qualification failed: $CandidateLog"}
+    } finally {$env:SKELL_R44_ASSET_PACK=$PreviousPack}
 }
 
 Invoke-Checked $Uat @('BuildCookRun',"-project=$Uproject",'-platform=Win64','-clientconfig=Development','-build','-cook','-stage','-pak','-package','-archive',"-archivedirectory=$Output",'-map=/Game/Maps/Awakening','-unattended','-utf8output')
