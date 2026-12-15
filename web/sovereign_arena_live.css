@@ -1,0 +1,33 @@
+/* R73: keep the original full-screen HUD inside the actual online dialog. */
+#onlinePanel.sg-arena-panel{position:fixed;inset:0;max-width:none;width:100vw;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;overflow:hidden;background:#090d15;color:#f6f1e4}
+#onlinePanel.sg-arena-panel>.journal-header{display:none}
+#onlinePanel.sg-arena-panel .online-contents{height:100%;max-height:none;padding:0;position:relative;overflow:hidden;display:block}
+.sg-arena-panel .sg-arena-scene{position:absolute;inset:0;background:#0a0d14}
+.sg-arena-panel .sg-arena-scene canvas{width:100%!important;height:100%!important;border:0!important;border-radius:0!important}
+.sg-arena-panel .sg-arena-scene>button{display:none}
+.sg-arena-panel .sg-arena-overlay{position:absolute;inset:0;z-index:2;pointer-events:none}
+.sg-arena-panel .sg-hud{position:absolute;inset:0;z-index:2;overflow:hidden}
+.sg-arena-panel .sg-hud button{margin:0;min-width:0;max-width:100%;white-space:normal}
+.sg-arena-panel .sg-hud .town-command{margin:0!important;min-width:0}
+.sg-arena-panel .sg-boss-name{white-space:normal;overflow-wrap:anywhere}
+.sg-arena-panel .sg-turn-bar{flex-wrap:wrap}
+.sg-arena-panel .sg-boss-ribbons{flex-wrap:wrap}
+.sg-arena-panel .sg-party{max-height:100%;overflow-y:auto;padding:3px}
+.sg-arena-panel .sg-ally-selected{outline:1px solid #ffe8a6;outline-offset:-2px}
+.sg-arena-panel .sg-ally[role=button]{cursor:pointer}
+.sg-arena-panel .sg-live-target{width:100%;min-width:0;color:#f8e6c2;background:#171921;border:1px solid #8d754b;border-radius:4px;padding:6px;font-size:11px}
+.sg-arena-panel .sg-tactical-bar .sg-live-target{width:auto;max-width:185px}
+.sg-arena-panel .sg-tactical-bar{max-width:100%;flex-wrap:wrap}
+.sg-arena-panel .sg-hud button:disabled{cursor:default;opacity:.55}
+.sg-arena-panel .sg-hud :focus-visible{outline:2px solid #fff0c2;outline-offset:2px}
+.sg-arena-panel .sg-book-backdrop,.sg-arena-panel .sg-atlas-backdrop{position:absolute;pointer-events:auto}
+.sg-arena-panel .sg-btn{min-height:32px}
+.sg-arena-panel .sg-arena-overlay .sg-hud{grid-template-rows:auto minmax(0,1fr) auto}
+.sg-arena-panel .sg-kbd-legend{font-size:10px}
+.sg-arena-panel .sg-fan .sg-slot{min-width:96px}
+@media(min-width:781px) and (max-width:1100px){.sg-arena-panel .sg-top{grid-template-columns:210px minmax(0,1fr) 200px;gap:8px}.sg-arena-panel .sg-bottom{grid-template-columns:136px minmax(0,1fr) 125px}.sg-arena-panel .sg-pile{display:none}}
+@media(max-width:780px){.sg-arena-panel .sg-hud{padding:6px;grid-template-rows:auto minmax(100px,1fr) auto!important;overflow-y:auto}.sg-arena-panel .sg-top{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px}.sg-arena-panel .sg-realm-card{grid-column:1/-1;padding:5px 8px}.sg-arena-panel .sg-boss-wrap{grid-column:1/-1}.sg-arena-panel .sg-right{display:contents}.sg-arena-panel .sg-enemy-box{display:block;grid-column:1/-1;padding:5px 8px}.sg-arena-panel .sg-chronicle,.sg-arena-panel .sg-turn-bar,.sg-arena-panel .sg-audio-pill,.sg-arena-panel .sg-weak-row{display:none}.sg-arena-panel .sg-mid{align-items:start}.sg-arena-panel .sg-party{width:min(100%,220px);grid-template-columns:1fr}.sg-arena-panel .sg-tactical-bar{display:flex;padding:3px 8px;font-size:10px;gap:4px;border-radius:5px}.sg-arena-panel .sg-tactical-bar>span{display:none}.sg-arena-panel .sg-tactical-bar .sg-live-target{width:100%;max-width:none}.sg-arena-panel .sg-hand-stage{gap:4px}.sg-arena-panel .sg-fan{padding-top:9px;gap:4px;justify-content:flex-start}.sg-arena-panel .sg-fan .sg-slot{flex:0 0 calc((100% - 12px)/4);min-width:0}.sg-arena-panel .sg-slot .town-command{min-height:110px!important;padding:4px!important;gap:3px!important}.sg-arena-panel .sg-slot .town-command svg{height:50px!important}.sg-arena-panel .sg-slot .town-command strong{font-size:10px!important;white-space:normal!important}.sg-arena-panel .sg-slot .town-command>div{font-size:8px!important;flex-wrap:wrap}.sg-arena-panel .sg-slot .town-command>div span{font-size:7px!important}.sg-arena-panel .sg-kbd-legend{display:none}.sg-arena-panel .sg-actions{grid-template-columns:repeat(5,minmax(0,1fr));padding:4px;gap:4px}.sg-arena-panel .sg-btn{font-size:9px;padding:4px 1px}.sg-arena-panel .sg-orbs{padding:4px 8px}.sg-arena-panel .sg-realm-switcher{gap:3px}.sg-arena-panel .sg-hud .sg-realm-btn{min-width:22px}.sg-arena-panel .sg-boss-plate{padding:6px 8px}}
+.sg-book-dialog{width:100vw;height:100dvh;max-width:none;max-height:none;border:0;padding:0;margin:0;background:transparent;overflow:hidden}.sg-book-dialog .sg-book-backdrop{position:absolute}
+
+.sg-arena-panel .sg-atlas-tile:disabled{cursor:default;opacity:1}
+@media(max-width:780px){.sg-arena-panel .sg-realm-card{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px}.sg-arena-panel .sg-realm-title{font-size:11px}.sg-arena-panel .sg-realm-sub{font-size:9px;flex:1;min-width:100px}.sg-arena-panel .sg-realm-switcher{flex:1 0 100%;justify-content:flex-end}.sg-arena-panel .sg-realm-btn{display:none}.sg-arena-panel .sg-fan{padding:9px 0 3px!important;gap:4px!important}.sg-arena-panel .sg-boss-foot{font-size:9px}.sg-arena-panel .sg-tactical-bar{width:100%}.sg-arena-panel .sg-slot .town-command{min-height:104px!important}.sg-arena-panel .sg-slot .town-command svg{height:46px!important}.sg-arena-panel .sg-book-shell{max-height:94dvh}.sg-arena-panel .sg-book-body{overflow:auto}}

@@ -1,0 +1,29 @@
+/* R73: original Sovereign presentation, authoritative ritual model. */
+(function(g){'use strict';
+ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+ function model(v,self,selection,busy,playing){
+  const d=g.SkellSovereignLive.derive(v,self,selection,busy,playing);if(!d||!d.me)return null;
+  const {r,me}=d,enemy=d.foes.find(f=>f.id===d.enemy),raw=enemy?.id===-1?r.enemy:enemy?.id===-2&&r.add?r.add:r.adds?.[-2-(enemy?.id??-1)];
+  const marked=r.hazard?.round===r.round?r.hazard.targets||[]:[];
+  const catalog=v.stages.map((stage,i)=>({stage:i,roman:['I','II','III','IV','V','VI'][i]||String(i+1),name:stage.name,boss:stage.enemy,accent:g.SkellSovereignHud.REALM_CATALOG[i]?.accent||'#d9b672',lore:i<v.character.stage?'Mastered':i===v.character.stage?'Current trial':'Not yet mastered'}));
+  return {d,catalog,stage:r.stage,arenaName:d.stage,round:r.round,status:d.status,formationLabel:`${r.players.length} v ${d.foes.length}${r.waveCount?` · Wave ${r.waveIndex+1}/${r.waveCount}`:''}`,trackName:'ETHEREAL TRIALS',boss:{name:enemy?.name||r.enemy.name,hp:enemy?.hp??r.enemy.hp,maxHp:enemy?.maxHp??r.enemy.maxHp,phase:enemy?.id===-1?r.bossPhase||1:1,ward:raw?.ward||0,intent:marked.length?'Ward the marked Returned':r.round%3===0?'Heavy attack round':'Enemy preparing'},hazardWarning:marked.length?'MARKED ALLIES':'',weakText:raw?.curse?`CURSE ${raw.curse}%`:'NO ACTIVE CURSE',resText:raw?.ward?`WARD ${raw.ward}%`:'NO ACTIVE WARD',players:r.players.map(p=>({...p,name:p.name||`Returned ${p.id+1}`,targeted:marked.includes(p.id),selected:p.id===d.friendly})),turnOrder:r.players.map(p=>({label:`${p.name||`Returned ${p.id+1}`} · ${p.hp<=0?'Down':p.ready?'Ready':'Choosing'}`,kind:p.id===self?'active':''})),chronicle:(r.events||[]).slice(-4).map(e=>({text:`${e.art||e.type}${e.amount===undefined?'':' · '+e.amount}`,color:g.SkellSovereignHud.SCHOOLS[e.type]?.color||'#d9b672'})),activeBuffs:[...(me.ward?[{label:`WARD ${me.ward}%`,color:'#7dd3fc'}]:[]),...(me.bless?[{label:`BLESS ${me.bless}%`,color:'#d8b4fe'}]:[])],selfHp:me.hp,selfMaxHp:me.maxHp,resonance:me.resonance,regen:me.regen??1,powerPips:0,deckCount:v.character.deck.length,hand:d.cards.map(a=>({id:a.id,art:a,disabled:a.disabled})),canAct:d.canAct,busy:busy||playing};
+ }
+ function select(items,value,label,onChange,disabled){const s=el('select',undefined,'sg-live-target');s.setAttribute('aria-label',label);s.disabled=disabled||!items.length;for(const x of items){const o=el('option',`${x.name} · ${x.hp}/${x.maxHp}`);o.value=String(x.id);s.append(o);}if(value!==null)s.value=String(value);s.onchange=()=>onChange(Number(s.value));return s;}
+ function book(mount,v,opts,readOnly){const p=v.character,l=v.loadout||{},stats=l.stats||{},equipped=Object.entries(l.equipped||{}).map(([slot,id])=>{const x=l.owned?.find(g=>g.id===id);return {type:slot.toUpperCase(),name:x?.name||'Unequipped',bonus:x?`+${x.hp} HP · +${x.attack}% power · +${x.resist}% resist`:''};});if(l.familiar){const f=l.familiars?.find(x=>x.id===l.familiar);equipped.push({type:'FAMILIAR',name:f?.name||l.familiar,bonus:`Rank ${f?.rank||1}`});}
+  return g.SkellGrimoireBook.renderGrimoireBook(mount,{heroName:p.academy?.name||'Returned',heroTitle:`${v.paths[p.path]} · Mastery ${p.stage}/${v.stages.length}`,stats:[['BONUS HP',`+${stats.hp??0}`],['POWER',`+${stats.attack??0}%`],['RESIST',`${stats.resist??0}%`],['XP',String(p.xp)]],equipment:equipped,deckCounts:Object.fromEntries(p.deck.map(id=>[id,1])),deckLimit:v.deckLimit,spells:v.unlocked.map(id=>({id,art:v.arts[id]})).filter(x=>x.art),readOnly,spellSigilFn:opts.spellSigilFn,spellIllustrationFn:opts.spellIllustrationFn,onClose:opts.onClose,onSave:opts.onSave});}
+ function render(mount,v,self,opts){const m=model(v,self,opts.selection,opts.busy,opts.playing);if(!m)return null;const {d}=m;opts.selection.friendly=d.friendly;opts.selection.enemy=d.enemy;
+  const overlay=el('div',undefined,'sg-arena-overlay');mount.append(overlay);
+  const choose=(kind,id)=>{opts.selection[kind]=id;opts.onChange();};
+  const cast=id=>{const card=d.cards.find(a=>a.id===id);if(!card||card.disabled)return;opts.onCast({art:id,room:d.r.id,round:d.r.round,target:card.target});};
+  const pass=()=>{if(d.canAct)opts.onCast({art:'pass',room:d.r.id,round:d.r.round,target:-1});};
+  const onCloseOverlay=()=>opts.onOverlay(null);
+  const open=kind=>opts.onOverlay(kind);
+  const hud=g.SkellSovereignHud.renderSovereignHud(overlay,{...m,notice:opts.notice||d.status,spellSigilFn:opts.spellSigilFn,spellIllustrationFn:opts.spellIllustrationFn,enemyControl:select(d.foes,d.enemy,'Enemy art target',id=>choose('enemy',id),!d.canAct),friendlyControl:select(d.allies,d.friendly,'Friendly art target',id=>choose('friendly',id),!d.canAct),onFriendly:d.canAct?id=>choose('friendly',id):null,onCast:cast,onPass:pass,onBook:()=>open('book'),onAtlas:()=>open('atlas'),onView:opts.onView,onLeave:opts.onLeave,onClassic:opts.onClassic,onClose:opts.onClose});
+  if(opts.overlay==='book')book(overlay,v,{...opts,onClose:onCloseOverlay},true);
+  if(opts.overlay==='atlas')g.SkellSovereignHud.openWorldAtlas(overlay,m.stage,null,m.catalog,onCloseOverlay);
+  hud.inert=!!opts.overlay;
+  // Key handler is attached to the dialog by the caller and replaced on refresh.
+  return {hud,overlay,keys:e=>{if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName)&&e.key!=='Escape')return;const k=e.key.toLowerCase();if(opts.overlay){if(k==='escape'){e.preventDefault();onCloseOverlay();}return;}if(k==='p')pass();else if(k==='g')open('book');else if(k==='m')open('atlas');else if(/^[1-4]$/.test(k))cast(d.cards[Number(k)-1]?.id);else return;e.preventDefault();}};
+ }
+ g.SkellSovereignArenaLive={model,render,book};if(typeof module!=='undefined'&&module.exports)module.exports=g.SkellSovereignArenaLive;
+})(globalThis);

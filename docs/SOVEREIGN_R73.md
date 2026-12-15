@@ -1,0 +1,9 @@
+# R73 — Sovereign Restored
+
+Source baseline: 037b52e93f91fb4cd802b76a891b495790b0b8e0. R73 restores the original full-screen Sovereign combat interface on the existing authenticated ritual path, preserving the adaptive encounter director and classic fallback. The Grimoire reads real unlocked arts, deck, cultivation and equipment information; deck editing outside battle persists through existing server commands. The Atlas is informational in battle. The new presentation does not introduce fictional mechanics.
+
+The runtime includes the R72 boss presentation timing and Woodland changes. The external R71 mixed-revision runtime pack is not identical to the missing R68 assets. It is not committed to this public repository; use the owner-held R73 Sovereign Restored Kit and all three unchanged R71 asset ZIPs for asset verification and reconstruction. Build without private artwork using the existing web/build_expedition.py; runtime packs may be supplied with --runtime-pack and explicitly --allow-partial-pack for development only.
+
+Local R73 qualification: 42 campaign victories, 252 encounter configurations, 3,600 boss timing samples; authenticated spellcasting including in-flight polling, deck persistence, Atlas, and classic fallback passed in a browser transport harness with the software renderer. A separate headed Chromium/Xvfb WebGL capture succeeded but its interaction run timed out. These are local results, not CI results for this commit. Full gameplay navigation, six-region WebGL coverage, multiplayer HUD qualification, exact R68 asset recovery, physical GPU, Unreal Engine compilation and Windows packaging remain open. Native candidate source is retained in the owner-held kit, not included in this commit.
+
+No private art, audio, player data, credentials, compiled preview, or staged native binaries are included. Do not merge before exact-commit CI and outstanding qualification are reviewed. Preserve R68 visual direction.

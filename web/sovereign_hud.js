@@ -1,0 +1,402 @@
+/* SKELL ONLINE R62 — SOVEREIGN GRIMOIRE AAA DIEGETIC COMBAT UI CONTROLLER */
+(function (g) {
+  'use strict';
+
+  const SCHOOLS = {
+    attack: { color: '#f59e6b', bg: ['#4a2518', '#1f110f'], tag: 'SOLAR' },
+    drain:  { color: '#5eead4', bg: ['#123d30', '#0a1b17'], tag: 'NECRO' },
+    heal:   { color: '#facc6b', bg: ['#453617', '#1c170c'], tag: 'DAWN' },
+    ward:   { color: '#7dd3fc', bg: ['#16334c', '#0b1825'], tag: 'AEGIS' },
+    bless:  { color: '#d8b4fe', bg: ['#331e4d', '#150e22'], tag: 'ASTRAL' },
+    curse:  { color: '#f0abfc', bg: ['#401849', '#190b1f'], tag: 'VOID' }
+  };
+
+
+  const REALM_CATALOG = [
+    { stage: 0, roman: 'I',   name: 'The Graveyard',     boss: 'Hollowwood Warden', shortBoss: 'Warden',     accent: '#5eead4', weak: 'WEAK: SOLAR +25%',  res: 'RESIST: NECRO -25%',  intent: 'Moonlit Wraith Toll (Allies 1–2)', track: 'Moonlight Over Hollowwood', lore: 'Moonlit mausoleums, ancient oaks & sunken tombs.' },
+    { stage: 1, roman: 'II',  name: 'The Lantern Trial', boss: 'Crucible Overseer', shortBoss: 'Overseer',   accent: '#fb923c', weak: 'WEAK: NECRO +25%',  res: 'RESIST: SOLAR -30%',  intent: 'Molten Slag Surge (Allies 1–2)',  track: 'Bellows of the Iron Trial', lore: 'Monumental blast furnace, molten channels & gears.' },
+    { stage: 2, roman: 'III', name: 'Ossuary Gate',      boss: 'Catacomb Prelate',  shortBoss: 'Prelate',    accent: '#34d399', weak: 'WEAK: DAWN +30%',   res: 'RESIST: VOID -25%',   intent: 'Bone Chorus Curse (Allies 1–2)',  track: 'Hymn of the Bone Alcoves',  lore: 'Layered catacombs, skull niches & jade spirit seals.' },
+    { stage: 3, roman: 'IV',  name: 'Archive of Echoes', boss: 'Astral Archivist',  shortBoss: 'Archivist',  accent: '#7dd3fc', weak: 'WEAK: VOID +25%',   res: 'RESIST: ASTRAL -30%', intent: 'Celestial Resonance (Allies 1–2)',track: 'Astrolabe of Forgotten Ink', lore: 'Towering library shelves & celestial observatory dome.' },
+    { stage: 4, roman: 'V',   name: 'Bell Below',        boss: 'Buried Bellkeeper', shortBoss: 'Bellkeeper', accent: '#d8b4fe', weak: 'WEAK: SOLAR +25%',  res: 'RESIST: VOID -30%',   intent: 'Great Bell Toll (Allies 1–2)',    track: 'Toll of the Bell Below',    lore: 'Stained-glass cathedral nave & the Great Suspended Bell.' }
+  ];
+
+  const NS = 'http://www.w3.org/2000/svg';
+  function el(tag, text, cls) {
+    const n = document.createElement(tag);
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    if (cls) n.className = cls;
+    return n;
+  }
+  function svgEl(tag, attrs) {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, String(v));
+    return n;
+  }
+
+  // Sculpted Gothic Hooded Skeleton Portrait Medallion
+  function buildSkullMedallion(accentColor) {
+    const s = svgEl('svg', { viewBox: '0 0 36 36', width: 26, height: 26, 'aria-hidden': 'true' });
+    s.append(
+      svgEl('path', { d: 'M5 33 C5 18 9 7 18 4 C27 7 31 18 31 33 Z', fill: accentColor, opacity: '0.36', stroke: accentColor, 'stroke-width': '1.1' }),
+      svgEl('path', { d: 'M10 29 C10 16 13 9 18 8 C23 9 26 16 26 29 Z', fill: '#0b0d14' }),
+      svgEl('circle', { cx: 18, cy: 16.5, r: 6.4, fill: '#ebe5d3', stroke: '#3a3228', 'stroke-width': '0.9' }),
+      svgEl('rect', { x: 15.2, y: 21, width: 5.6, height: 3.8, rx: 1.2, fill: '#ddd5c2' }),
+      svgEl('circle', { cx: 15.5, cy: 16.2, r: 1.6, fill: accentColor }),
+      svgEl('circle', { cx: 20.5, cy: 16.2, r: 1.6, fill: accentColor })
+    );
+    return s;
+  }
+
+  let gradientSequence=0;
+  function buildSovereignCard(art, id, opts) {
+    const { disabled, selected, resonance, hotkey, spellSigilFn, spellIllustrationFn, onCast, onHover } = opts;
+    const spec = SCHOOLS[art.kind] || SCHOOLS.attack;
+    const sig = !!(spellIllustrationFn && spellIllustrationFn(id));
+
+    const slot = el('div', undefined, 'sg-slot sg-hit' + (selected ? ' selected' : ''));
+    if (hotkey) slot.append(el('span', String(hotkey), 'sg-key'));
+    if (selected && !disabled) slot.append(el('span', 'READY TO CAST', 'sg-selected-badge'));
+
+    const b = el('button', undefined, 'town-command');
+    b.type = 'button';
+    b.disabled = !!disabled;
+    b.setAttribute('aria-label', `${art.name}, ${art.cost} resonance, ${art.kind} ${art.power}`);
+    b.onclick = () => onCast && onCast(id, art);
+    b.onmouseenter = () => onHover && onHover(id, art, spec);
+
+    Object.assign(b.style, {
+      display: 'grid', gap: '4px', width: '100%', minHeight: '174px',
+      border: `1.5px solid ${disabled ? 'rgba(148,163,184,.32)' : selected ? '#fff0c2' : spec.color}`,
+      borderRadius: '10px', padding: '7px', textAlign: 'left',
+      background: `linear-gradient(155deg, ${spec.bg[0]} 0%, ${spec.bg[1]} 62%, #07090d 100%)`,
+      boxShadow: disabled
+        ? 'inset 0 0 0 1px rgba(255,255,255,.06), 0 4px 12px rgba(0,0,0,.45)'
+        : selected
+          ? `inset 0 0 0 1.5px rgba(255,240,194,.65), 0 14px 30px rgba(0,0,0,.78), 0 0 24px ${spec.color}77`
+          : `inset 0 0 0 1px rgba(255,240,194,.34), 0 8px 20px rgba(0,0,0,.62), 0 0 14px ${spec.color}2e`,
+      color: '#f6f1e4', opacity: disabled ? '0.58' : '1',
+      filter: disabled ? 'saturate(0.38)' : 'none',
+      cursor: disabled ? 'not-allowed' : 'pointer', position: 'relative'
+    });
+
+    const head = el('div');
+    Object.assign(head.style, {
+      display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+      fontSize: '9px', fontWeight: '800', gap: '4px'
+    });
+    const cost = el('span', `◇ ${art.cost} RES`);
+    Object.assign(cost.style, {
+      color: '#090d10', background: spec.color, padding: '2px 5px', borderRadius: '999px',
+      fontWeight: '900', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums'
+    });
+    const schoolTag = el('span', opts.live ? art.kind.toUpperCase() : spec.tag);
+    Object.assign(schoolTag.style, { color: '#fae3a8', fontSize: '8.5px', letterSpacing: '.08em' });
+    head.append(cost, schoolTag);
+
+    // SVG Illustration (strictly preserves exact 2 <path> invariant for R58 test_r58_cards.py!)
+    const svg = svgEl('svg', { viewBox: '0 0 64 64', 'aria-hidden': 'true' });
+    Object.assign(svg.style, {
+      width: '100%', height: '84px', color: spec.color,
+      background: `radial-gradient(ellipse at 50% 34%, ${spec.bg[0]}, ${spec.bg[1]} 58%, #06090c 95%)`,
+      borderRadius: '6px', border: '1px solid rgba(255,240,194,.30)'
+    });
+    const gid = 'sg_' + id.replace(/[^a-z0-9]/gi, '') + '_' + (++gradientSequence);
+    const defs = svgEl('defs', {});
+    const rg = svgEl('radialGradient', { id: gid, cx: '50%', cy: '36%', r: '58%' });
+    rg.append(
+      svgEl('stop', { offset: '0%', 'stop-color': '#fff9e3', 'stop-opacity': '.92' }),
+      svgEl('stop', { offset: '48%', 'stop-color': spec.color, 'stop-opacity': '.68' }),
+      svgEl('stop', { offset: '100%', 'stop-color': spec.bg[1], 'stop-opacity': '.16' })
+    );
+    defs.append(rg);
+    svg.append(
+      defs,
+      svgEl('circle', { cx: 32, cy: 30, r: 24, fill: `url(#${gid})`, opacity: sig ? '.72' : '.38' }),
+      svgEl('rect', { x: 2.5, y: 2.5, width: 59, height: 59, rx: 4, fill: 'none', stroke: '#fae3a8', 'stroke-opacity': '.32', 'stroke-width': '.9' }),
+      svgEl('circle', { cx: 32, cy: 32, r: 27, fill: 'none', stroke: 'currentColor', 'stroke-opacity': '.55', 'stroke-width': '.9', 'stroke-dasharray': '3 2' }),
+      svgEl('circle', { cx: 32, cy: 32, r: 21.5, fill: 'none', stroke: '#fff0c2', 'stroke-opacity': '.32', 'stroke-width': '.65' })
+    );
+    for (const [sx, sy] of [[8, 9], [56, 9], [8, 55], [56, 55]]) {
+      svg.append(svgEl('circle', { cx: sx, cy: sy, r: 1.5, fill: '#fff0c2', opacity: '.78' }));
+    }
+    const mark = svgEl('path', {
+      d: spellSigilFn ? spellSigilFn(id, art.kind) : 'M16 48 L48 16',
+      fill: 'none', stroke: '#fff5d6', 'stroke-width': '2.1', 'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+    });
+    const sil = spellIllustrationFn ? spellIllustrationFn(id) : '';
+    if (sil) {
+      svg.append(svgEl('path', { d: sil, fill: `url(#${gid})`, stroke: 'currentColor', 'stroke-width': '1.05' }), mark);
+    } else {
+      svg.append(mark);
+    }
+
+    const title = el('strong', art.name);
+    Object.assign(title.style, {
+      fontSize: '9.4px', letterSpacing: '0em', color: '#fdf8eb',
+      fontFamily: 'var(--sg-serif)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'
+    });
+    const foot = el('div');
+    Object.assign(foot.style, {
+      display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+      fontSize: '9px', fontWeight: '800', letterSpacing: '.05em', fontVariantNumeric: 'tabular-nums'
+    });
+    const pow = el('span', opts.live ? `POWER · ${art.power}` : `${art.kind.toUpperCase()} · ${art.power}`);
+    pow.style.color = spec.color;
+    const pipDots = el('span', '◆'.repeat(Math.max(0, Math.min(4, Number.isInteger(art.cost) ? art.cost : 0))));
+    pipDots.style.color = '#fae3a8';
+    foot.append(pow, pipDots);
+
+    b.append(head, svg, title, foot);
+    slot.append(b);
+    if (disabled && resonance < art.cost) {
+      slot.append(el('span', `NEED ${art.cost - resonance} RES`, 'sg-lock'));
+    }
+    return slot;
+  }
+
+  function renderSovereignHud(mount, state) {
+    mount.querySelector('.sg-hud')?.remove();
+    const root = el('div', undefined, 'sg-hud');
+    root.dataset.hudVersion = 'r73-sovereign-live'; root.setAttribute('role','region'); root.setAttribute('aria-label','Live Sovereign arena');
+
+    // 1. TOP ROW
+    const top = el('div', undefined, 'sg-top');
+
+    // Top-Left: Realm Switcher, Atlas, Cultivation Stage & Audio/Motion Controls
+    const activeStage = Number.isInteger(state.stage) ? state.stage : 4;
+    const catalog = state.catalog || REALM_CATALOG; const realmInfo = catalog.find(r => r.stage === activeStage) || catalog[0];
+    const realm = el('div', undefined, 'sg-frame sg-realm-card sg-hit');
+    realm.append(el('div', state.arenaName || `${realmInfo.name} · Stage ${realmInfo.roman}`, 'sg-realm-title'));
+    const rSub = el('div', undefined, 'sg-realm-sub');
+    rSub.append(el('span', undefined, 'sg-pulse'), el('span', `Round ${state.round} · ${state.formationLabel} · ${state.status}`));
+    const swRow = el('div', undefined, 'sg-realm-switcher');
+    for (const rm of catalog) {
+      const rb = el('button', rm.roman, 'sg-realm-btn' + (rm.stage === activeStage ? ' active' : ''));
+      rb.type = 'button';
+      rb.title = rm.name;
+      rb.disabled = true; rb.setAttribute('aria-current', rm.stage === activeStage ? 'true' : 'false');
+      swRow.append(rb);
+    }
+    const atlasBtn = el('button', 'ATLAS [M]', 'sg-atlas-btn');
+    atlasBtn.type = 'button';
+    atlasBtn.onclick = state.onAtlas;
+    const fxBtn = el('button', 'VIEW', 'sg-mini-toggle'); fxBtn.title='Toggle tactical camera';
+    fxBtn.type = 'button';
+    fxBtn.onclick = state.onView;
+    swRow.append(atlasBtn, fxBtn);
+    const aud = el('div', state.trackName || 'RITUAL COMBAT', 'sg-audio-pill');
+    realm.append(rSub, swRow, aud);
+
+    // Top-Center: Cathedral Boss Plate + Turn Order Timeline
+    const bossWrap = el('div', undefined, 'sg-boss-wrap');
+    const bossPlate = el('div', undefined, 'sg-frame sg-boss-plate sg-hit');
+    const bTop = el('div', undefined, 'sg-boss-top');
+    bTop.append(el('span', state.boss.name, 'sg-boss-name'));
+    const ribs = el('div', undefined, 'sg-boss-ribbons');
+    if ((state.boss.phase || 1) > 1) ribs.append(el('span', `PHASE ${state.boss.phase} AWAKENED`, 'sg-ribbon sg-rib-phase'));
+    if (state.boss.ward) ribs.append(el('span', `WARD ${state.boss.ward}%`, 'sg-ribbon sg-rib-ward'));
+    if (state.hazardWarning) ribs.append(el('span', state.hazardWarning, 'sg-ribbon sg-rib-hazard'));
+    bTop.append(ribs);
+
+    const bar = el('div', undefined, 'sg-boss-bar');
+    const pct = Math.max(0, Math.min(100, Math.round((state.boss.hp / Math.max(1, state.boss.maxHp)) * 100)));
+    const ghostPct = Math.min(100, pct + (state.boss.recentDamagePct || 0));
+    const ghost = el('div', undefined, 'sg-boss-ghost');
+    ghost.style.width = `${ghostPct}%`;
+    const fill = el('div', undefined, 'sg-boss-fill');
+    fill.style.width = `${pct}%`;
+    bar.append(ghost, fill, el('div', undefined, 'sg-boss-ticks'), el('div', undefined, 'sg-phase-diamond'));
+
+    const bFoot = el('div', undefined, 'sg-boss-foot');
+    bFoot.append(
+      el('span', `${state.boss.hp} / ${state.boss.maxHp} HP (${pct}%)`, 'sg-boss-hp'),
+      el('span', state.boss.intent || 'Awaiting next round')
+    );
+    bossPlate.append(bTop, bar, bFoot);
+
+    // Initiative / Turn Order Timeline
+    const turnBar = el('div', undefined, 'sg-frame sg-turn-bar sg-hit');
+    turnBar.append(el('span', 'ROUND STATUS', 'sg-turn-lbl'));
+    for (const item of state.turnOrder || [
+      { label: '1. Vesper', kind: 'active' },
+      { label: '2. Marrow', kind: '' },
+      { label: `3. ${realmInfo.shortBoss}`, kind: 'boss' },
+      { label: '4. Ashveil', kind: '' },
+      { label: '5. Cinder', kind: '' }
+    ]) {
+      turnBar.append(el('span', item.label, 'sg-turn-chip ' + (item.kind || '')));
+    }
+    bossWrap.append(bossPlate, turnBar);
+
+    // Top-Right: Tactical Enemy Inspector + Color-Coded Chronicle
+    const right = el('div', undefined, 'sg-right');
+    const enemyBox = el('div', undefined, 'sg-frame sg-enemy-box sg-hit');
+    const eHead = el('div', undefined, 'sg-enemy-head');
+    eHead.append(el('span', `TARGET: ${state.boss.name.toUpperCase()}`), el('span', `${state.boss.hp}/${state.boss.maxHp}`));
+    const weakRow = el('div', undefined, 'sg-weak-row');
+    weakRow.append(
+      el('span', state.weakText || 'No weakness data', 'sg-weak-tag sg-weak-vuln'),
+      el('span', state.resText || 'No resistance data', 'sg-weak-tag sg-weak-res')
+    );
+    enemyBox.append(eHead, weakRow); if(state.enemyControl) enemyBox.append(state.enemyControl);
+
+    const chron = el('div', undefined, 'sg-frame sg-chronicle sg-hit');
+    chron.append(el('div', 'COMBAT CHRONICLE', 'sg-chron-head'));
+    for (const ev of state.chronicle || [
+      { color: realmInfo.accent, text: `${realmInfo.boss} awakened Phase II` },
+      { color: '#7dd3fc', text: 'Vesper raised Aegis Ward (+40%)' },
+      { color: '#facc6b', text: 'Marrow cast Sun Crown (+64 HP)' }
+    ]) {
+      const row = el('div', undefined, 'sg-chron-row');
+      const dot = el('span', undefined, 'sg-chron-dot');
+      dot.style.background = ev.color;
+      row.append(dot, el('span', ev.text));
+      chron.append(row);
+    }
+    right.append(enemyBox, chron);
+    top.append(realm, bossWrap, right);
+
+    // 2. MIDDLE ROW: Party Portraits + Active Blades/Wards Strip
+    const mid = el('div', undefined, 'sg-mid');
+    const partyCol = el('div', undefined, 'sg-party');
+    const robeAccent = { verdant: '#34d399', crimson: '#fb7185', ash: '#94a3b8' };
+    (state.players || []).forEach((p, pIdx) => {
+      const acc = robeAccent[p.robe] || '#34d399';
+      const card = el('div', undefined, 'sg-frame sg-ally sg-hit');
+      const port = el('div', undefined, 'sg-portrait');
+      port.style.borderColor = acc;
+      port.append(buildSkullMedallion(acc));
+      const info = el('div');
+      info.style.minWidth = '0';
+      const pTop = el('div', undefined, 'sg-ally-top');
+      pTop.append(el('span', p.name, 'sg-ally-name'));
+      if (p.familiar) pTop.append(el('span', p.familiar, 'sg-ally-fam'));
+      info.append(pTop, el('div', `${p.hp}/${p.maxHp} HP · ${p.resonance ?? 0} RES`, 'sg-ally-stats'));
+      const hpBar = el('div', undefined, 'sg-hp-bar');
+      const hpFill = el('div', undefined, 'sg-hp-fill');
+      hpFill.style.width = `${Math.round((p.hp / Math.max(1, p.maxHp)) * 100)}%`;
+      hpFill.style.background = acc;
+      hpBar.append(hpFill);
+      info.append(hpBar);
+      card.append(port, info, p.ready ? el('span', 'READY', 'sg-ready-seal') : el('span', ''));
+      if (p.targeted) pTop.append(el('span', 'MARKED', 'sg-targeted-tag')); if (p.selected) card.classList.add('sg-ally-selected'); if (state.onFriendly && p.hp>0) {card.tabIndex=0; card.setAttribute('role','button'); card.setAttribute('aria-label','Target '+p.name); card.onclick=()=>state.onFriendly(p.id); card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();card.click();}};}
+      partyCol.append(card);
+    });
+    // Active Blades / Wards / Traps strip
+    const buffs = el('div', undefined, 'sg-buff-strip sg-hit');
+    for (const b of state.activeBuffs || [
+      { label: '✦ SOLAR BLADE +25%', color: '#fbbf24' },
+      { label: '⛨ AEGIS WARD 40%', color: '#7dd3fc' },
+      { label: '◈ BELL TRAP +20%', color: '#f0abfc' }
+    ]) {
+      const bp = el('span', b.label, 'sg-buff-pill');
+      bp.style.color = b.color;
+      buffs.append(bp);
+    }
+    partyCol.append(buffs);
+    mid.append(partyCol);
+
+    // 3. BOTTOM DOCK: Dual Astrolabe Orbs | Deck + Fanned Hand + Tactical Bar | Ritual Compass Dock
+    const bottom = el('div', undefined, 'sg-bottom');
+
+    const orbs = el('div', undefined, 'sg-frame sg-orbs sg-hit');
+    const pair = el('div', undefined, 'sg-orb-pair');
+    const hpGlobe = el('div', undefined, 'sg-globe sg-globe-hp');
+    hpGlobe.style.setProperty('--fill-pct', `${Math.max(0, Math.min(100, Math.round((state.selfHp / Math.max(1,state.selfMaxHp)) * 100)))}%`);
+    hpGlobe.append(el('span', String(state.selfHp), 'sg-globe-val'), el('span', 'HP', 'sg-globe-lbl'));
+    const resGlobe = el('div', undefined, 'sg-globe sg-globe-res');
+    resGlobe.style.setProperty('--fill-pct', `${Math.max(0, Math.min(100, Math.round((state.resonance / 7) * 100)))}%`);
+    resGlobe.append(el('span', String(state.resonance), 'sg-globe-val'), el('span', 'RES', 'sg-globe-lbl'));
+    pair.append(hpGlobe, resGlobe);
+
+    const pips = el('div', undefined, 'sg-pips');
+    for (let i = 0; i < 7; i++) {
+      const cls = i < (state.powerPips ?? 0) ? 'sg-pip power' : i < state.resonance ? 'sg-pip std' : 'sg-pip';
+      pips.append(el('span', undefined, cls));
+    }
+    orbs.append(pair, pips, el('div', `+${state.regen} RES/RND · CAP 7`, 'sg-orb-meta'));
+
+    const handStage = el('div', undefined, 'sg-hand-stage');
+    const tBar = el('div', undefined, 'sg-frame sg-tactical-bar sg-hit');
+    tBar.append(el('span','SELECT ART','sg-tactical-key'),el('span',state.notice||'Choose an ally or enemy, then cast an available art.')); if(state.friendlyControl)tBar.append(state.friendlyControl);
+
+    const handRow = el('div', undefined, 'sg-hand-row');
+    const deckPile = el('div', undefined, 'sg-frame sg-pile sg-hit');
+    deckPile.append(el('span', String(state.deckCount ?? '—'), 'sg-pile-num'), el('span', 'DECK TOTAL', 'sg-pile-lbl'));
+
+    const fan = el('div', undefined, 'sg-fan');
+    const cards = state.hand || [];
+    const midIdx = (cards.length - 1) / 2;
+    cards.forEach((entry, idx) => {
+      const slot = buildSovereignCard(entry.art, entry.id, {
+        live:true, disabled: entry.disabled,
+        selected: false,
+        resonance: state.resonance,
+        hotkey: idx + 1,
+        spellSigilFn: state.spellSigilFn,
+        spellIllustrationFn: state.spellIllustrationFn,
+        onCast: state.onCast, onHover:()=>{tBar.firstChild.textContent=entry.art.name;tBar.children[1].textContent=`${entry.art.kind.toUpperCase()} · Power ${entry.art.power} · Cost ${entry.art.cost} RES`;}
+      });
+      const deg = (idx - midIdx) * 1.9;
+      const drop = Math.abs(idx - midIdx) * 3.0;
+      slot.style.transform = `translateY(${drop.toFixed(1)}px) rotate(${deg.toFixed(1)}deg)`;
+      fan.append(slot);
+    });
+
+    const discPile = el('div', undefined, 'sg-frame sg-pile sg-hit');
+    discPile.append(el('span', String(cards.length), 'sg-pile-num'), el('span', 'IN HAND', 'sg-pile-lbl'));
+
+    handRow.append(deckPile, fan, discPile);
+    const kbd = el('div', '[1–4] Cast · [P] Pass · [G] Grimoire · [M] Atlas', 'sg-kbd-legend');
+    handStage.append(tBar, handRow, kbd);
+
+    const actions = el('div', undefined, 'sg-frame sg-actions sg-hit');
+    for(const [label,cls,fn,disabled] of [['PASS TURN [P]','sg-btn-pass',state.onPass,!state.canAct],['GRIMOIRE [G]','',state.onBook,false],['FLEE','sg-btn-flee',state.onLeave,state.busy],['CLASSIC','',state.onClassic,false],['CLOSE','',state.onClose,false]]){const b=el('button',label,'sg-btn '+cls);b.type='button';b.disabled=!!disabled;b.onclick=fn;actions.append(b);}
+
+    bottom.append(orbs, handStage, actions);
+    root.append(top, mid, bottom);
+    mount.append(root);
+    return root;
+  }
+
+
+  function openWorldAtlas(mount, activeStage, onSelectRealm, catalog=REALM_CATALOG, onClose) {
+    const existing = mount.querySelector('.sg-atlas-backdrop');
+    if (existing) { existing.remove(); return; }
+    const bd = el('div', undefined, 'sg-atlas-backdrop sg-hit');
+    const card = el('div', undefined, 'sg-atlas-card');
+    const head = el('div', undefined, 'sg-atlas-head');
+    head.append(el('span', 'SKELLWORLD ATLAS · REALMS OF CULTIVATION', 'sg-atlas-title'));
+    const close = el('button', 'CLOSE [ESC]', 'sg-vic-btn secondary');
+    close.type = 'button';
+    close.style.padding = '6px 14px';
+    close.onclick = () => {bd.remove();onClose?.();};
+    head.append(close);
+
+    const grid = el('div', undefined, 'sg-atlas-grid');
+    for (const rm of catalog) {
+      const tile = el('button', undefined, 'sg-atlas-tile' + (rm.stage === activeStage ? ' active' : ''));
+      tile.type = 'button'; tile.disabled=!onSelectRealm;
+      tile.style.borderTopColor = rm.accent;
+      tile.append(
+        el('div', `STAGE ${rm.roman}`, 'sg-atlas-stage'),
+        el('div', rm.name, 'sg-atlas-name'),
+        el('div', `Boss: ${rm.boss}`, 'sg-atlas-boss'),
+        el('div', rm.lore, 'sg-atlas-lore'),
+        el('div', rm.stage === activeStage ? 'ACTIVE REALM' : 'TRAVEL VIA WORLD GATES', 'sg-atlas-pill')
+      );
+      tile.onclick = () => {
+        if (onSelectRealm) {bd.remove();onSelectRealm(rm.stage, rm);}
+      };
+      grid.append(tile);
+    }
+    card.append(head, grid);
+    bd.append(card);
+    bd.onclick = (e) => { if (e.target === bd) {bd.remove();onClose?.();} };
+    mount.append(bd);
+    return bd;
+  }
+
+  g.SkellSovereignHud = { renderSovereignHud, buildSovereignCard, openWorldAtlas, REALM_CATALOG, SCHOOLS };
+  if (typeof module !== 'undefined' && module.exports) module.exports = g.SkellSovereignHud;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
