@@ -60,7 +60,7 @@ function summonPose(id,q,src,dst,eye=null){
  const clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>{x=clamp(x);return x*x*(3-2*x);};
  q=clamp(Number.isFinite(q)?q:0);const u=ease((q-.26)/.43),arc=Math.sin(Math.PI*u),dx=dst[0]-src[0],dz=dst[2]-src[2],yaw=Math.atan2(dx,dz),mid=[(src[0]+dst[0])/2,(src[2]+dst[2])/2];
  const profile={"storm-phoenix":[.38,.44,.19,.98],"void-serpent":[.27,.10,.28,1.08],"iron-colossus":[.11,.02,.06,1.15],"sun-crown":[0,.29,.45,1.08],"mirror-wraith":[.23,.24,.42,1.12],"grave-host":[.14,.025,.03,1.14],"choir-of-echoes":[.035,.15,.07,1.12],"ossuary":[.14,.025,.03,1.14]}[id]||[0,0,0,1];
- const [travel,lift,turn,scale]=profile,face=eye?Math.atan2(eye[0]-mid[0],eye[2]-mid[1]):yaw,angleDelta=Math.atan2(Math.sin(face-yaw),Math.cos(face-yaw)),facing=yaw+angleDelta*Math.sin(Math.PI*u)*.86;return {x:mid[0]+Math.sin(yaw)*travel*(2*u-1),z:mid[1]+Math.cos(yaw)*travel*(2*u-1),y:lift*arc,angle:facing+turn*Math.sin(Math.PI*2*u),scale:scale*(1.12+.18*ease((q-.26)/.12)),time:Math.min(2.2,q*2.2)};
+ const [travel,lift,turn,scale]=profile,face=eye?Math.atan2(eye[0]-mid[0],eye[2]-mid[1]):yaw,angleDelta=Math.atan2(Math.sin(face-yaw),Math.cos(face-yaw)),facing=yaw+angleDelta*Math.sin(Math.PI*u)*.86;return {x:mid[0]+Math.sin(yaw)*travel*(2*u-1),z:mid[1]+Math.cos(yaw)*travel*(2*u-1),y:lift*arc,angle:facing+turn*Math.sin(Math.PI*2*u),scale:scale*(.90+.10*ease((q-.26)/.12)),time:Math.min(2.2,q*2.2)};
 }
 function arenaTheme(stage){const themes=[
  {name:'First Echo',accent:[93,155,166],floor:[75,77,67],banner:[139,104,61]},
