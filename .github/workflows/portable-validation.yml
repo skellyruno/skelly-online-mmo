@@ -82,6 +82,7 @@ jobs:
       - run: node tests/r47_scene_tests.cjs
       - run: node tests/r56_duel_camera_tests.cjs
       - run: node tests/r57_art_tests.cjs
+      - run: node tests/r58_art_tests.cjs
       - run: node tests/r49_scene_tests.cjs
       - run: python3 web/build.py build-awakening.html
       - run: python3 web/build_expedition.py build-expedition.html --wasm build-expedition.wasm
