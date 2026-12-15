@@ -21,7 +21,7 @@ for(const [id,name,cost,kind,power] of EXTRA)ARTS[id]={id,name,cost,kind,power};
 const deckLimit=p=>p.academy?.graduated?10:p.stage>=2?8:6;
 const allowed=p=>[...COMMON.map(a=>a[0]),...PATHS[p.path].arts.filter((_,i)=>i<2||p.stage>=1).map(a=>a[0]),...(p.academy?.graduated?[ADVANCED[p.path][0]]:[]),...EXTRA.filter(a=>p.stage>=a[5]&&(a[5]<3||p.academy?.graduated)).map(a=>a[0])];
 const fresh=(id,path)=>({id,path,stage:0,xp:0,deck:['pulse','mend','ward','focus',...PATHS[path].arts.slice(0,2).map(a=>a[0])],room:null,seq:0});
-function actor(p){const l=loadout.view(p),base=p.academy?[120,155,190,230,270,310][Math.min(5,p.stage)]:120,hp=base+l.stats.hp;return {id:p.id,path:p.path,name:p.academy?.name||'Returned '+(p.id+1),robe:p.academy?.robe||'ash',hp,maxHp:hp,attack:l.stats.attack,resist:l.stats.resist,familiar:l.familiar,regen:p.academy&&p.stage>=1?2:1,resonance:2,ward:0,bless:0,deck:[...p.deck],hand:p.deck.slice(0,4),draw:p.deck.slice(4),choice:null,casts:0};}
+function actor(p){const l=loadout.view(p),base=p.academy?[120,155,190,230,270,310][Math.min(5,p.stage)]:120,hp=base+l.stats.hp;return {id:p.id,path:p.path,name:p.academy?.name||'Returned '+(p.id+1),robe:p.academy?.robe||'ash',hp,maxHp:hp,attack:l.stats.attack,resist:l.stats.resist,familiar:l.familiar,familiarRank:l.familiars.find(f=>f.id===l.familiar)?.rank||1,regen:p.academy&&p.stage>=1?2:1,resonance:2,ward:0,bless:0,deck:[...p.deck],hand:p.deck.slice(0,4),draw:p.deck.slice(4),choice:null,casts:0};}
 function encounter(p,mode,stage=p.stage,replay=false){
  const e=STAGES[stage];return {replay,id:crypto.randomUUID(),mode,stage,status:mode==='duo'?'waiting':'active',round:1,players:[actor(p)],enemy:{name:e.enemy,hp:e.hp,maxHp:e.hp,curse:0},events:[],rewarded:false};
 }
@@ -71,7 +71,7 @@ function init(db,town=null){
  const save=r=>db.prepare('INSERT INTO ritual_rooms_v1 VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(r.id,JSON.stringify(r));
  function view(id){
   const p=get(id),r=p?.room?room(p.room):null,other=get(1-id),invite=other?.room?room(other.room):null;
-  const visible=r?{...r,players:r.players.map(a=>a.id===id?{...a,deck:undefined,draw:undefined,choice:undefined,ready:!!a.choice}:{id:a.id,path:a.path,name:a.name,robe:a.robe,hp:a.hp,maxHp:a.maxHp,familiar:a.familiar||null,attack:a.attack||0,resist:a.resist||0,regen:a.regen||1,resonance:a.resonance,ready:!!a.choice})}:null;
+  const visible=r?{...r,players:r.players.map(a=>a.id===id?{...a,deck:undefined,draw:undefined,choice:undefined,ready:!!a.choice}:{id:a.id,path:a.path,name:a.name,robe:a.robe,hp:a.hp,maxHp:a.maxHp,familiar:a.familiar||null,familiarRank:a.familiarRank||1,attack:a.attack||0,resist:a.resist||0,regen:a.regen||1,resonance:a.resonance,ready:!!a.choice})}:null;
   return {character:p,deckLimit:p?deckLimit(p):6,loadout:loadout.view(p),codex:codex.view(p,STAGES),academy:{sites:academy.SITES,robes:academy.ROBES,objective:academy.objective(p),master:p?academy.MASTERS[p.path]:null},paths:Object.fromEntries(Object.entries(PATHS).map(([k,v])=>[k,v.name])),arts:ARTS,unlocked:p?allowed(p):[],stages:STAGES,encounter:visible,invite:!p?.room&&invite?.status==='waiting'&&invite.stage===p?.stage?{id:invite.id,stage:invite.stage}:null};
  }
  function command(id,c){
