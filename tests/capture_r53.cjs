@@ -270,9 +270,9 @@ function connectWs(wsUrl) {
               mode: cfg.adaptive ? 'adaptive' : cfg.squad ? 'squad' : 'duel',
               enemy: { hp: 120 },
               ...(cfg.adaptive?{rosterSize:cfg.adaptive,adds:Array.from({length:cfg.adaptive-1},()=>({hp:82}))}:{}),
-              ...(cfg.directed?{enemy:cfg.directed.enemy,adds:cfg.directed.adds,formation:cfg.directed.formation,rosterSize:cfg.adaptive}:{}),
+              ...(cfg.directed?{...cfg.directed}:{}),
               players,
-              events: cfg.art ? [{ type: 'attack', actor: 0, target: 0, artId: cfg.art, enemyTarget:cfg.directed?-(1+cfg.directed.adds.length):cfg.adaptive?-cfg.adaptive:-1, amount: 50 }] : []
+              events: cfg.art ? [{ type: 'attack', actor: 0, target: 0, artId: cfg.art, enemyTarget:cfg.directed?-[cfg.directed.enemy,...cfg.directed.adds].findIndex(f=>f.hp>0)-1:cfg.adaptive?-cfg.adaptive:-1, amount: 50 }] : []
             }
           });
           if (cfg.art) r.animate(7, cfg.elapsed ?? 0.95);
@@ -306,9 +306,9 @@ function connectWs(wsUrl) {
     };
 
     const {beginAdaptive}=require(path.join(GAME_DIR,'server/ritual_combat.cjs'));
-    function directedScene(name,n,formation,width=1200,height=760,art=null){const r={mode:'adaptive',status:'waiting',stage:0,players:Array.from({length:n},(_,id)=>({id}))};beginAdaptive(r,formation);const models=['returned-ash','returned-ash-low','returned-crimson','returned-verdant','hollow-initiate','bound-echo','veiled-sentinel','inkbound-revenant','ritual_dais_floor',...(art?[art]:[])];const require=['hollow-initiate','ritual_dais_floor',...new Set(r.adds.filter(f=>f.hp>0).map(f=>f.role==='guardian'?'veiled-sentinel':f.role==='mender'?'inkbound-revenant':'bound-echo')),...(art?[art]:[])];return {name,width,height,cfg:{kind:'ritual',adaptive:n,stage:0,directed:r,...(art?{art,elapsed:.92}:{})},models,require};}
+    function directedScene(name,n,formation,width=1200,height=760,art=null,wave=0){const r={mode:'adaptive',status:'waiting',stage:0,players:Array.from({length:n},(_,id)=>({id}))};beginAdaptive(r,formation);if(wave==='victory'){for(const f of [r.enemy,...r.adds]){f.hp=0;delete f.reserve;}r.waveIndex=r.waveCount-1;r.status='victory';}else if(wave==='hazard'){r.bossPhase=2;r.hazard={round:2,targets:[0,1],phase:2};}else if(wave){r.waveIndex=wave;for(const f of [r.enemy,...r.adds]){f.hp=f.wave===wave?f.maxHp:0;if(f.wave>wave)f.reserve=true;else delete f.reserve;}}const models=['returned-ash','returned-ash-low','returned-crimson','returned-verdant','hollow-initiate','bound-echo','veiled-sentinel','inkbound-revenant','ritual_dais_floor',...(art?[art]:[])];const require=[...(r.enemy.hp>0?['hollow-initiate']:[]),'ritual_dais_floor',...new Set(r.adds.filter(f=>f.hp>0).map(f=>f.role==='guardian'?'veiled-sentinel':f.role==='mender'?'inkbound-revenant':'bound-echo')),...(art?[art]:[])];return {name,width,height,cfg:{kind:'ritual',adaptive:n,stage:0,directed:r,...(art?{art,elapsed:.92}:{})},models,require};}
     const SCENES = [
-      directedScene('solo-ambush-1v3',1,'ambush'),directedScene('trio-cohort-3v5',3,'cohort'),directedScene('six-elite-6v1',6,'boss'),directedScene('six-horde-6v12',6,'horde'),directedScene('six-horde-narrow',6,'horde',430,844),directedScene('six-horde-phoenix',6,'horde',1200,760,'storm-phoenix'),directedScene('two-wave-reinforcements',2,'waves'),
+      directedScene('solo-ambush-1v3',1,'ambush'),directedScene('trio-cohort-3v5',3,'cohort'),directedScene('six-elite-6v1',6,'boss'),directedScene('six-horde-6v12',6,'horde'),directedScene('six-horde-narrow',6,'horde',430,844),directedScene('six-horde-phoenix',6,'horde',1200,760,'storm-phoenix'),directedScene('six-horde-wave-3',6,'horde',1200,760,null,2),directedScene('six-horde-victory',6,'horde',1200,760,null,'victory'),directedScene('six-boss-warning',6,'boss',1200,760,null,'hazard'),directedScene('two-wave-reinforcements',2,'waves'),
       ...[1,2,3,4,5,6].map(n=>({name:'adaptive-'+n+'v'+n,width:1200,height:760,cfg:{kind:'ritual',adaptive:n,stage:0},models:['returned-ash','returned-ash-low','returned-crimson','returned-verdant','hollow-initiate','bound-echo','ritual_dais_floor'],require:['hollow-initiate','ritual_dais_floor',...(n>1?['bound-echo']:[])]})),
       {name:'adaptive-6v6-narrow',width:430,height:844,cfg:{kind:'ritual',adaptive:6,stage:0},models:['returned-ash','returned-ash-low','returned-crimson','returned-verdant','hollow-initiate','bound-echo','ritual_dais_floor'],require:['hollow-initiate','bound-echo','ritual_dais_floor']},
       {name:'adaptive-6v6-phoenix',width:1200,height:760,cfg:{kind:'ritual',adaptive:6,stage:0,art:'storm-phoenix',elapsed:.92},models:['returned-ash','returned-ash-low','returned-crimson','returned-verdant','hollow-initiate','bound-echo','ritual_dais_floor','storm-phoenix'],require:['hollow-initiate','bound-echo','ritual_dais_floor','storm-phoenix']},
@@ -420,7 +420,7 @@ function connectWs(wsUrl) {
       assert(!info.assetError,s.name+' asset error '+info.assetError);
       if(s.dialogue)assert.equal(info.dialogueShot,'two-shot');
       if(s.remote!==undefined)assert.equal(+info.remotePlayers,s.remote,'Four-account exploration visibility');
-      if(s.cfg.adaptive){const p=JSON.parse(info.ritualSeats),e=JSON.parse(info.ritualFoeSeats);assert.equal(p.length,s.cfg.adaptive);const count=s.cfg.directed?1+s.cfg.directed.adds.length:s.cfg.adaptive,live=s.cfg.directed?1+s.cfg.directed.adds.filter(f=>f.hp>0).length:s.cfg.adaptive;assert.equal(e.length,count);assert.equal(new Set(p.map(a=>a.join(','))).size,p.length);assert.equal(new Set(e.map(a=>a.join(','))).size,e.length);assert(+info.skinnedActors>=s.cfg.adaptive+live,s.name+' all models skinned');}
+      if(s.cfg.adaptive){const p=JSON.parse(info.ritualSeats),e=JSON.parse(info.ritualFoeSeats);assert.equal(p.length,s.cfg.adaptive);const live=s.cfg.directed?[s.cfg.directed.enemy,...s.cfg.directed.adds].filter(f=>f.hp>0).length:s.cfg.adaptive;assert.equal(e.length,live);assert.equal(new Set(p.map(a=>a.join(','))).size,p.length);assert.equal(new Set(e.map(a=>a.join(','))).size,e.length);assert(+info.skinnedActors>=s.cfg.adaptive+live,s.name+' all models skinned');}
       if(s.cfg.squad)assert.equal(new Set(JSON.parse(info.ritualSeats).map(p=>p[0])).size,4,'Four distinct ritual positions');
       const png = await call('Page.captureScreenshot', { format: 'png', fromSurface: true });
       const bytes = Buffer.from(png.data, 'base64');

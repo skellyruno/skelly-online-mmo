@@ -36,9 +36,10 @@ function beginAdaptive(r,formation='auto'){
  const e=STAGES[r.stage],kind=formation==='auto'?AUTO[r.stage]:formation,cap=MAX_FOES[n-1],total=kind==='boss'?1:kind==='balanced'?n:kind==='ambush'?Math.min(cap,n+2):kind==='cohort'?Math.min(cap,Math.max(2,Math.ceil(n*1.5))):kind==='waves'?Math.min(cap,n+2):cap;
  const base=Math.ceil(e.hp*(n===1?1:.82)),budget=base*n,roles=['striker','guardian','mender','striker','striker','guardian'];
  const weights=Array.from({length:total},(_,i)=>kind==='balanced'?1:i===0?1.35:roles[(i-1)%roles.length]==='guardian'?1.1:.85),sum=weights.reduce((a,b)=>a+b,0);
- const reserves=kind==='waves'?Math.min(2,total-1):0;
- const make=(i)=>{const role=kind==='balanced'?'striker':kind==='boss'?'boss':i===0?(kind==='waves'?'summoner':'captain'):roles[(i-1)%roles.length],maxHp=kind==='balanced'?base:Math.max(1,Math.round(budget*weights[i]/sum)),reserve=i>=total-reserves;return {name:i===0?e.enemy:({'guardian':'Echo Guardian','mender':'Echo Mender','striker':'Echo Raider'}[role]||'Bound Echo')+' '+i,role,hp:reserve?0:maxHp,maxHp,curse:0,ward:0,...(reserve?{reserve:true}:{})};};
- r.enemy=make(0);r.adds=Array.from({length:total-1},(_,i)=>make(i+1));r.rosterSize=n;r.formation=kind;r.status='active';r.threat={vitality:budget,foes:total,reserves};
+ // Preserve the full roster and threat budget, but deploy small, readable waves.
+ const waveSize=kind==='balanced'?n:kind==='waves'?Math.min(4,Math.max(1,total-2)):Math.min(4,total),reserves=total-waveSize;
+ const make=(i)=>{const role=kind==='balanced'?'striker':kind==='boss'?'boss':i===0?(kind==='waves'?'summoner':'captain'):roles[(i-1)%roles.length],maxHp=kind==='balanced'?base:Math.max(1,Math.round(budget*weights[i]/sum)),reserve=i>=waveSize,wave=Math.floor(i/waveSize),seat=i%waveSize;return {wave,seat,name:i===0?e.enemy:({'guardian':'Echo Guardian','mender':'Echo Mender','striker':'Echo Raider'}[role]||'Bound Echo')+' '+i,role,hp:reserve?0:maxHp,maxHp,curse:0,ward:0,...(reserve?{reserve:true}:{})};};
+ r.enemy=make(0);r.adds=Array.from({length:total-1},(_,i)=>make(i+1));r.rosterSize=n;r.formation=kind;r.status='active';r.directorVersion=2;r.waveSize=waveSize;r.waveIndex=0;r.waveCount=Math.ceil(total/waveSize);r.threat={vitality:budget,foes:total,reserves};if(kind==='boss')r.bossPhase=1;
 
 }
 function resolve(r){
@@ -56,12 +57,12 @@ function resolve(r){
   }else if(art.kind==='ward'||art.kind==='bless'){
    target[art.kind]=Math.max(target[art.kind],art.power);log.push({type:art.kind,actor:a.id,target:target.id,art:art.name,artId:art.id,amount:art.power});
   }else if(art.kind==='curse'){
-   foe.curse=Math.max(foe.curse,art.power);log.push({type:'curse',actor:a.id,enemyTarget,art:art.name,artId:art.id,amount:art.power});
+   if(r.directorVersion===2&&art.power>=(foe.curse||0))foe.curseBy=a.id;foe.curse=Math.max(foe.curse,art.power);log.push({type:'curse',actor:a.id,enemyTarget,art:art.name,artId:art.id,amount:art.power});
   }else{
-   const n=Math.floor(art.power*(100+a.bless+foe.curse+(a.attack||0))/100);a.bless=0;foe.curse=0;
+   const combo=r.directorVersion===2&&r.formation!=='balanced'&&foe.curse>0&&Number.isInteger(foe.curseBy)&&foe.curseBy!==a.id;const n=Math.floor(art.power*(100+a.bless+foe.curse+(a.attack||0)+(combo?10:0))/100);a.bless=0;foe.curse=0;delete foe.curseBy;
    const protectedHit=r.formation&&r.formation!=='balanced'?Math.floor(n*(100-(foe.ward||0))/100):n;foe.ward=0;const hit=Math.min(foe.hp,protectedHit);foe.hp-=hit;
    if(art.kind==='drain')a.hp=Math.min(a.maxHp,a.hp+Math.floor(hit/2));
-   const event={type:art.kind,actor:a.id,enemyTarget,art:art.name,artId:art.id,amount:hit};
+   const event={type:art.kind,actor:a.id,enemyTarget,art:art.name,artId:art.id,amount:hit,...(combo?{combo:'Resonant Link'}:{})};
    // Existing signature arts gain limited splash only in the new formations; legacy balance is unchanged.
    if(r.formation&&r.formation!=='balanced'&&Object.values(ADVANCED).some(x=>x[0]===art.id)){event.splash=[];for(const [f,i] of roster.filter(([f,i])=>f.hp>0&&i!==enemyTarget).slice(0,2)){const damage=Math.min(f.hp,Math.max(1,Math.floor(n*.35*(100-(f.ward||0))/100)));f.hp-=damage;f.ward=0;event.splash.push({enemyTarget:i,amount:damage});}}
    log.push(event);
@@ -75,17 +76,20 @@ function resolve(r){
    const target=alive[(r.round-1+(-index-1))%alive.length],heavy=r.round%3===0;
    const varied=r.mode==='adaptive'&&r.formation&&r.formation!=='balanced';
    if(varied&&foe.role==='mender'&&r.round%3===0){const ally=foes(r).filter(([f])=>f.hp>0&&f.hp<f.maxHp).sort((a,b)=>a[0].hp/a[0].maxHp-b[0].hp/b[0].maxHp)[0];if(ally){const heal=Math.min(ally[0].maxHp-ally[0].hp,Math.max(1,Math.floor(foe.maxHp*.12)));ally[0].hp+=heal;log.push({type:'support',enemyTarget:index,art:'Echo Mend',amount:heal,vitality:capture()});continue;}}
-   if(varied&&foe.role==='guardian'&&r.round%3===2){foe.ward=25;log.push({type:'support',enemyTarget:index,art:'Bone Guard',amount:25,vitality:capture()});continue;}
-   const raw0=STAGES[r.stage].damage+(heavy?12:0)+(r.players.length-1)*3,phase=foe.role==='boss'&&foe.hp<=foe.maxHp*.5?1.22:1,share=varied?Math.min(2.1,r.rosterSize/foes(r).length)*phase:1,raw=r.mode==='adaptive'?Math.max(1,Math.floor((STAGES[r.stage].damage+(heavy?12:0))*(r.rosterSize===1?1:.82)*share)):r.add?Math.max(1,Math.floor(raw0*(index===-1?.72:.44))):raw0;
-   const victims=varied&&foe.role==='boss'&&heavy?Array.from({length:Math.min(alive.length,Math.ceil(r.rosterSize/2))},(_,i)=>alive[(alive.indexOf(target)+i)%alive.length]):[target];
+   if(varied&&foe.role==='guardian'&&r.round%3===2){const ally=r.directorVersion===2?foes(r).find(([f])=>f.hp>0&&f!==foe&&f.role==='mender')||foes(r).find(([f])=>f.hp>0&&f!==foe&&['captain','summoner'].includes(f.role)):null;const protectedFoe=ally?.[0]||foe;protectedFoe.ward=Math.max(protectedFoe.ward||0,25);log.push({type:'support',enemyTarget:index,protectedTarget:ally?.[1]??index,art:'Bone Guard',amount:25,vitality:capture()});continue;}
+   const phased=r.directorVersion===2&&foe.role==='boss',hazard=phased&&r.hazard?.round===r.round?r.hazard:null;if(phased){const next=foe.hp<=foe.maxHp*.25?3:foe.hp<=foe.maxHp*.6?2:1;if(next>(r.bossPhase||1)){r.bossPhase=next;r.hazard={round:r.round+1,targets:alive.slice(0,Math.min(2,alive.length)).map(a=>a.id),phase:next};log.push({type:'support',enemyTarget:index,art:next===3?'Final Eclipse: ward the marked seats':'Threshold Fracture: ward the marked seats',amount:0,vitality:capture()});}}
+   const raw0=STAGES[r.stage].damage+(heavy?12:0)+(r.players.length-1)*3,phase=phased?(r.bossPhase===3?1.3:r.bossPhase===2?1.15:1):foe.role==='boss'&&foe.hp<=foe.maxHp*.5?1.22:1,share=varied?Math.min(2.1,r.rosterSize/foes(r).length)*(r.directorVersion===2&&r.waveCount>1?1.2:1)*phase:1,raw=r.mode==='adaptive'?Math.max(1,Math.floor((STAGES[r.stage].damage+(heavy?12:0))*(r.rosterSize===1?1:.82)*share)):r.add?Math.max(1,Math.floor(raw0*(index===-1?.72:.44))):raw0;
+   const victims=hazard?alive.filter(a=>hazard.targets.includes(a.id)):varied&&foe.role==='boss'&&heavy?Array.from({length:Math.min(alive.length,Math.ceil(r.rosterSize/2))},(_,i)=>alive[(alive.indexOf(target)+i)%alive.length]):[target];
    for(const victim of victims){const hit=Math.floor(raw*(100-victim.ward)/100*(100-(victim.resist||0))/100);victim.ward=0;victim.hp=Math.max(0,victim.hp-hit);
-   log.push({type:'enemy',enemyTarget:index,target:victim.id,art:foe.role==='boss'&&heavy?(phase>1?'Awakened Judgment':'Ritual Cleave'):index<=-2?'Echo Strike':heavy?'Threshold Judgment':'Hollow Strike',amount:hit,vitality:capture()});}
+   log.push({type:'enemy',enemyTarget:index,target:victim.id,art:hazard?'Threshold Fracture':foe.role==='boss'&&heavy?(phase>1?'Awakened Judgment':'Ritual Cleave'):index<=-2?'Echo Strike':heavy?'Threshold Judgment':'Hollow Strike',amount:hit,vitality:capture()});}
   }
+  if(r.hazard&&r.hazard.round<=r.round)delete r.hazard;
   if(!r.players.some(a=>a.hp>0)||r.round>=60)r.status='defeat';
-  else if(r.formation==='waves'&&(r.round>=3||foes(r).every(([f])=>!f.hp))){const reserve=foes(r).filter(([f])=>f.reserve);for(const [f] of reserve){f.reserve=false;f.hp=f.maxHp;}if(reserve.length)log.push({type:'reinforcement',art:'Echo reinforcements arrive',amount:reserve.length,vitality:capture()});}
+  else if(r.directorVersion===2&&foes(r).every(([f])=>!f.hp)){const next=foes(r).filter(([f])=>f.reserve).slice(0,r.waveSize);if(next.length){r.waveIndex++;for(const [f] of next){delete f.reserve;f.hp=f.maxHp;}log.push({type:'reinforcement',art:'Wave '+(r.waveIndex+1)+' of '+r.waveCount,amount:next.length,vitality:capture()});}}
+  else if(!r.directorVersion&&r.formation==='waves'&&(r.round>=3||foes(r).every(([f])=>!f.hp))){const reserve=foes(r).filter(([f])=>f.reserve);for(const [f] of reserve){f.reserve=false;f.hp=f.maxHp;}if(reserve.length)log.push({type:'reinforcement',art:'Echo reinforcements arrive',amount:reserve.length,vitality:capture()});}
 
  }
- r.playback={round:r.round,before,after:capture()};r.events=log;if(r.status==='active'){r.round++;for(const a of r.players)if(a.hp)a.resonance=Math.min(7,a.resonance+(a.regen||1));}
+ if(r.status!=='active')delete r.hazard;r.playback={round:r.round,before,after:capture()};r.events=log;if(r.status==='active'){r.round++;for(const a of r.players)if(a.hp)a.resonance=Math.min(7,a.resonance+(a.regen||1));}
 }
 function init(db,town=null){
  db.exec(`CREATE TABLE IF NOT EXISTS ritual_characters_v1(player INTEGER PRIMARY KEY REFERENCES players(id),data TEXT NOT NULL);
