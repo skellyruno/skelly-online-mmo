@@ -55,6 +55,7 @@ function init(db,clock=()=>performance.now()){
   if(write.run(sequence,JSON.stringify(cp),id).changes!==1)throw Error('Missing settlement player');
   return true;
  }
- return {view,command,contributeWaystone,creditWilderness};
+ function location(id){const {town}=read(id),s=town.snapshot(),d=districts.get(id);return {town:{district:d?.region||null,interior:!!d||s.interior,x:d?.x??s.x,z:d?.z??s.z},standing:standings(s)};}
+ return {view,command,contributeWaystone,creditWilderness,location};
 }
 module.exports={init};

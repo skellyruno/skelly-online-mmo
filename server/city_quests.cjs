@@ -4,7 +4,9 @@
 // are authoritative evidence; no client-supplied goal progress or rewards.
 const QUESTS=[
  {id:'unlit-vow',name:'The Unlit Vow',giver:'cathedral-cantor',region:'Cathedral of the Returned',badge:'Keeper of the Vow',requires:null,goals:[['cathedral-vow','Inspect the Unfinished Vow'],['cathedral-window','Inspect the Memorial Window']],all:['cathedral-vow','cathedral-window'],any:[],count:0},
- {id:'lost-road',name:'The Road That Remains',giver:'woodland-cartographer',region:'Memorial Woodland',badge:'Witness of the Old Road',requires:'unlit-vow',goals:[['woodland-memorial','Inspect the Forgotten Waystone'],['woodland-marker','Inspect the Broken Lantern'],['woodland-warden','Finish speaking with the Woodland Warden']],all:['woodland-memorial'],any:['woodland-marker','woodland-warden'],count:1}
+ {id:'lost-road',name:'The Road That Remains',giver:'woodland-cartographer',region:'Memorial Woodland',badge:'Witness of the Old Road',requires:'unlit-vow',goals:[['woodland-memorial','Inspect the Forgotten Waystone'],['woodland-marker','Inspect the Broken Lantern'],['woodland-warden','Finish speaking with the Woodland Warden']],all:['woodland-memorial'],any:['woodland-marker','woodland-warden'],count:1},
+ {id:'ink-and-water',name:'Ink and Water',giver:'archive-curator',region:'Archive of Echoes',badge:'Reader of the Cloister',requires:'lost-road',goals:[['archive-leaf','Inspect the Loose Folio Leaf'],['garden-sundial','Inspect the Silent Sundial'],['garden-spring','Inspect the Whispering Spring']],all:['archive-leaf'],any:['garden-sundial','garden-spring'],count:1},
+ {id:'lantern-vigil',name:'The Lantern Vigil',giver:'crypt-vigil',region:'Catacombs',badge:'Keeper of the Vigil',requires:'ink-and-water',goals:[['crypt-memorial','Inspect the Worn Memorial'],['garden-spring','Inspect the Whispering Spring']],all:['crypt-memorial','garden-spring'],any:[],count:0}
 ];
 function goalsSatisfied(q,complete){return q.all.every(id=>complete.has(id))&&(!q.any.length||q.any.filter(id=>complete.has(id)).length>=Math.min(q.count,q.any.length));}
 function init(db){
