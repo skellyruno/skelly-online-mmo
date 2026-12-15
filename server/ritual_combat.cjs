@@ -25,16 +25,32 @@ function actor(p){const l=loadout.view(p),base=p.academy?[120,155,190,230,270,31
 function encounter(p,mode,stage=p.stage,replay=false){
  const e=STAGES[stage];return {replay,id:crypto.randomUUID(),mode,stage,status:mode==='solo'?'active':'waiting',round:1,players:[actor(p)],enemy:{name:e.enemy,hp:e.hp,maxHp:e.hp,curse:0},events:[],rewarded:false};
 }
+// Adaptive roster is frozen when the host begins. Legacy solo/duo/squad rooms retain their rules.
+function foes(r){return [[r.enemy,-1],...(r.add?[[r.add,-2]]:[]),...(r.adds||[]).map((f,i)=>[f,-2-i])];}
+const FORMATIONS=Object.freeze(['auto','balanced','ambush','cohort','boss','waves','horde']);
+const AUTO=['ambush','balanced','cohort','waves','boss','horde'];
+const MAX_FOES=[4,5,6,8,10,12];
+function beginAdaptive(r,formation='auto'){
+ const n=r.players.length;if(n<1||n>6||r.mode!=='adaptive'||r.status!=='waiting')throw Error('Invalid adaptive roster');
+ if(!FORMATIONS.includes(formation))throw Error('Invalid formation');
+ const e=STAGES[r.stage],kind=formation==='auto'?AUTO[r.stage]:formation,cap=MAX_FOES[n-1],total=kind==='boss'?1:kind==='balanced'?n:kind==='ambush'?Math.min(cap,n+2):kind==='cohort'?Math.min(cap,Math.max(2,Math.ceil(n*1.5))):kind==='waves'?Math.min(cap,n+2):cap;
+ const base=Math.ceil(e.hp*(n===1?1:.82)),budget=base*n,roles=['striker','guardian','mender','striker','striker','guardian'];
+ const weights=Array.from({length:total},(_,i)=>kind==='balanced'?1:i===0?1.35:roles[(i-1)%roles.length]==='guardian'?1.1:.85),sum=weights.reduce((a,b)=>a+b,0);
+ const reserves=kind==='waves'?Math.min(2,total-1):0;
+ const make=(i)=>{const role=kind==='balanced'?'striker':kind==='boss'?'boss':i===0?(kind==='waves'?'summoner':'captain'):roles[(i-1)%roles.length],maxHp=kind==='balanced'?base:Math.max(1,Math.round(budget*weights[i]/sum)),reserve=i>=total-reserves;return {name:i===0?e.enemy:({'guardian':'Echo Guardian','mender':'Echo Mender','striker':'Echo Raider'}[role]||'Bound Echo')+' '+i,role,hp:reserve?0:maxHp,maxHp,curse:0,ward:0,...(reserve?{reserve:true}:{})};};
+ r.enemy=make(0);r.adds=Array.from({length:total-1},(_,i)=>make(i+1));r.rosterSize=n;r.formation=kind;r.status='active';r.threat={vitality:budget,foes:total,reserves};
+
+}
 function resolve(r){
  const log=[];
- const capture=()=>({enemy:r.enemy.hp,...(r.add?{add:r.add.hp}:{}),players:r.players.map(a=>({id:a.id,hp:a.hp}))});const before=capture();
+ const capture=()=>({enemy:r.enemy.hp,...(r.add?{add:r.add.hp}:{}),...(r.adds?{adds:r.adds.map(f=>f.hp)}:{}),players:r.players.map(a=>({id:a.id,hp:a.hp}))});const before=capture();
  for(const a of r.players){
   const choice=a.choice;a.choice=null;if(!a.hp||!choice)continue;
   if(choice.art==='pass'){log.push({type:'pass',actor:a.id,vitality:capture()});continue;}
   const art=ARTS[choice.art];a.casts=(a.casts||0)+1;a.resonance-=art.cost;
   const idx=a.hand.indexOf(art.id);a.hand.splice(idx,1);a.draw.push(art.id);a.hand.push(a.draw.shift());
   const target=r.players.find(p=>p.id===choice.target)||a;
-  const selected=choice.target===-2&&r.add?r.add:r.enemy,foe=selected.hp?selected:r.enemy.hp?r.enemy:r.add||r.enemy,enemyTarget=foe===r.add?-2:-1;
+  const roster=foes(r),selected=roster.find(([,i])=>i===choice.target),[foe,enemyTarget]=selected?.[0].hp?selected:roster.find(([f])=>f.hp>0)||roster[0];
   if(art.kind==='heal'){
    const n=Math.min(target.maxHp-target.hp,art.power);target.hp+=n;log.push({type:'heal',actor:a.id,target:target.id,art:art.name,artId:art.id,amount:n});
   }else if(art.kind==='ward'||art.kind==='bless'){
@@ -43,22 +59,31 @@ function resolve(r){
    foe.curse=Math.max(foe.curse,art.power);log.push({type:'curse',actor:a.id,enemyTarget,art:art.name,artId:art.id,amount:art.power});
   }else{
    const n=Math.floor(art.power*(100+a.bless+foe.curse+(a.attack||0))/100);a.bless=0;foe.curse=0;
-   const hit=Math.min(foe.hp,n);foe.hp-=hit;
+   const protectedHit=r.formation&&r.formation!=='balanced'?Math.floor(n*(100-(foe.ward||0))/100):n;foe.ward=0;const hit=Math.min(foe.hp,protectedHit);foe.hp-=hit;
    if(art.kind==='drain')a.hp=Math.min(a.maxHp,a.hp+Math.floor(hit/2));
-   log.push({type:art.kind,actor:a.id,enemyTarget,art:art.name,artId:art.id,amount:hit});
+   const event={type:art.kind,actor:a.id,enemyTarget,art:art.name,artId:art.id,amount:hit};
+   // Existing signature arts gain limited splash only in the new formations; legacy balance is unchanged.
+   if(r.formation&&r.formation!=='balanced'&&Object.values(ADVANCED).some(x=>x[0]===art.id)){event.splash=[];for(const [f,i] of roster.filter(([f,i])=>f.hp>0&&i!==enemyTarget).slice(0,2)){const damage=Math.min(f.hp,Math.max(1,Math.floor(n*.35*(100-(f.ward||0))/100)));f.hp-=damage;f.ward=0;event.splash.push({enemyTarget:i,amount:damage});}}
+   log.push(event);
   }
   log.at(-1).vitality=capture();
  }
- if(!r.enemy.hp&&!r.add?.hp)r.status='victory';
+ if(foes(r).every(([f])=>!f.hp&&!f.reserve))r.status='victory';
  else{
-  for(const [foe,index] of [[r.enemy,-1],...(r.add?[[r.add,-2]]:[])]){
+  for(const [foe,index] of foes(r)){
    const alive=r.players.filter(a=>a.hp>0);if(!foe.hp||!alive.length)continue;
-   const target=alive[(r.round-1+(index===-2?1:0))%alive.length],heavy=r.round%3===0;
-   const raw0=STAGES[r.stage].damage+(heavy?12:0)+(r.players.length-1)*3,raw=r.add?Math.max(1,Math.floor(raw0*(index===-1?.72:.44))):raw0;
-   const hit=Math.floor(raw*(100-target.ward)/100*(100-(target.resist||0))/100);target.ward=0;target.hp=Math.max(0,target.hp-hit);
-   log.push({type:'enemy',enemyTarget:index,target:target.id,art:index===-2?'Echo Strike':heavy?'Threshold Judgment':'Hollow Strike',amount:hit,vitality:capture()});
+   const target=alive[(r.round-1+(-index-1))%alive.length],heavy=r.round%3===0;
+   const varied=r.mode==='adaptive'&&r.formation&&r.formation!=='balanced';
+   if(varied&&foe.role==='mender'&&r.round%3===0){const ally=foes(r).filter(([f])=>f.hp>0&&f.hp<f.maxHp).sort((a,b)=>a[0].hp/a[0].maxHp-b[0].hp/b[0].maxHp)[0];if(ally){const heal=Math.min(ally[0].maxHp-ally[0].hp,Math.max(1,Math.floor(foe.maxHp*.12)));ally[0].hp+=heal;log.push({type:'support',enemyTarget:index,art:'Echo Mend',amount:heal,vitality:capture()});continue;}}
+   if(varied&&foe.role==='guardian'&&r.round%3===2){foe.ward=25;log.push({type:'support',enemyTarget:index,art:'Bone Guard',amount:25,vitality:capture()});continue;}
+   const raw0=STAGES[r.stage].damage+(heavy?12:0)+(r.players.length-1)*3,phase=foe.role==='boss'&&foe.hp<=foe.maxHp*.5?1.22:1,share=varied?Math.min(2.1,r.rosterSize/foes(r).length)*phase:1,raw=r.mode==='adaptive'?Math.max(1,Math.floor((STAGES[r.stage].damage+(heavy?12:0))*(r.rosterSize===1?1:.82)*share)):r.add?Math.max(1,Math.floor(raw0*(index===-1?.72:.44))):raw0;
+   const victims=varied&&foe.role==='boss'&&heavy?Array.from({length:Math.min(alive.length,Math.ceil(r.rosterSize/2))},(_,i)=>alive[(alive.indexOf(target)+i)%alive.length]):[target];
+   for(const victim of victims){const hit=Math.floor(raw*(100-victim.ward)/100*(100-(victim.resist||0))/100);victim.ward=0;victim.hp=Math.max(0,victim.hp-hit);
+   log.push({type:'enemy',enemyTarget:index,target:victim.id,art:foe.role==='boss'&&heavy?(phase>1?'Awakened Judgment':'Ritual Cleave'):index<=-2?'Echo Strike':heavy?'Threshold Judgment':'Hollow Strike',amount:hit,vitality:capture()});}
   }
   if(!r.players.some(a=>a.hp>0)||r.round>=60)r.status='defeat';
+  else if(r.formation==='waves'&&(r.round>=3||foes(r).every(([f])=>!f.hp))){const reserve=foes(r).filter(([f])=>f.reserve);for(const [f] of reserve){f.reserve=false;f.hp=f.maxHp;}if(reserve.length)log.push({type:'reinforcement',art:'Echo reinforcements arrive',amount:reserve.length,vitality:capture()});}
+
  }
  r.playback={round:r.round,before,after:capture()};r.events=log;if(r.status==='active'){r.round++;for(const a of r.players)if(a.hp)a.resonance=Math.min(7,a.resonance+(a.regen||1));}
 }
@@ -76,8 +101,8 @@ function init(db,town=null){
  }
  function command(id,c){
   if(!c||typeof c!=='object'||!Number.isSafeInteger(c.sequence)||c.sequence<1||c.sequence>2147483647)return {status:400,error:'Invalid ritual sequence'};
-  const shape={'gear-store':'action,item,sequence','gear-restore':'action,item,sequence','gear-lock':'action,item,sequence','gear-unlock':'action,item,sequence',challenge:'action,sequence,stage',equip:'action,item,sequence,slot',familiar:'action,item,sequence',replay:'action,sequence,stage',enroll:'action,name,path,robe,sequence',adopt:'action,name,robe,sequence',lesson:'action,sequence',graduate:'action,sequence',create:'action,path,sequence',deck:'action,deck,sequence',start:'action,mode,sequence',join:'action,room,sequence',cast:'action,art,room,round,sequence,target',leave:'action,sequence'};
-  if(typeof c.action!=='string'||!Object.hasOwn(shape,c.action)||Object.keys(c).sort().join(',')!==shape[c.action])return {status:400,error:'Invalid ritual command'};
+  const shape={'gear-store':'action,item,sequence','gear-restore':'action,item,sequence','gear-lock':'action,item,sequence','gear-unlock':'action,item,sequence',challenge:'action,sequence,stage',equip:'action,item,sequence,slot',familiar:'action,item,sequence',replay:'action,sequence,stage',enroll:'action,name,path,robe,sequence',adopt:'action,name,robe,sequence',lesson:'action,sequence',graduate:'action,sequence',create:'action,path,sequence',deck:'action,deck,sequence',start:'action,mode,sequence',begin:'action,sequence',join:'action,room,sequence',cast:'action,art,room,round,sequence,target',leave:'action,sequence'};
+  if(typeof c.action!=='string'||!Object.hasOwn(shape,c.action)||(Object.keys(c).sort().join(',')!==shape[c.action]&&!(c.action==='begin'&&Object.keys(c).sort().join(',')==='action,formation,sequence'&&FORMATIONS.includes(c.formation))))return {status:400,error:'Invalid ritual command'};
   db.exec('BEGIN IMMEDIATE');
   try{
    let p=get(id);
@@ -116,18 +141,21 @@ function init(db,town=null){
      if(r||!Array.isArray(c.deck)||c.deck.length<6||c.deck.length>deckLimit(p)||new Set(c.deck).size!==c.deck.length||!c.deck.every(a=>typeof a==='string'&&allowed(p).includes(a))||!c.deck.includes('pulse'))return reject(409,'Choose 6 to your current deck limit distinct unlocked arts including Pulse, outside combat');
      p.deck=[...c.deck];
     }else if(c.action==='start'){
-     if(r||p.stage>=STAGES.length||p.stage>=3&&!p.academy?.graduated||!['solo','duo','squad'].includes(c.mode)||(c.mode==='squad'&&db.prepare('SELECT COUNT(*) n FROM players').get().n<4)||(p.academy&&(p.academy.lesson!==2||!at(academy.GATES[p.stage]))))return reject(409,'Cannot enter this trial');
+     if(r||p.stage>=STAGES.length||p.stage>=3&&!p.academy?.graduated||!['solo','duo','squad','adaptive'].includes(c.mode)||(c.mode==='squad'&&db.prepare('SELECT COUNT(*) n FROM players').get().n<4)||(p.academy&&(p.academy.lesson!==2||!at(academy.GATES[p.stage]))))return reject(409,'Cannot enter this trial');
      const n=encounter(p,c.mode);p.room=n.id;save(n);
+    }else if(c.action==='begin'){
+     if(!r||r.mode!=='adaptive'||r.status!=='waiting'||r.players[0].id!==id)return reject(409,'Only the host can begin the adaptive ritual');
+     beginAdaptive(r,c.formation||'auto');save(r);
     }else if(c.action==='join'){
      const n=typeof c.room==='string'&&c.room.length===36?room(c.room):null;
-     if(r||!n||n.status!=='waiting'||n.players.length>=(n.mode==='squad'?4:2)||n.players.some(a=>a.id===id)||n.stage!==p.stage||p.stage>=3&&!p.academy?.graduated||(p.academy&&(p.academy.lesson!==2||!at(academy.GATES[p.stage]))))return reject(409,'Trial invitation unavailable');
-     n.players.push(actor(p));if(n.players.length===(n.mode==='squad'?4:2)){n.enemy.hp=n.enemy.maxHp=Math.floor(STAGES[n.stage].hp*(n.mode==='squad'?2.9:1.7));n.status='active';}p.room=n.id;save(n);
+     if(r||!n||n.status!=='waiting'||n.players.length>=(n.mode==='adaptive'?Math.min(6,db.prepare('SELECT COUNT(*) n FROM players').get().n):n.mode==='squad'?4:2)||n.players.some(a=>a.id===id)||n.stage!==p.stage||p.stage>=3&&!p.academy?.graduated||(p.academy&&(p.academy.lesson!==2||!at(academy.GATES[p.stage]))))return reject(409,'Trial invitation unavailable');
+     n.players.push(actor(p));if(n.mode!=='adaptive'&&n.players.length===(n.mode==='squad'?4:2)){n.enemy.hp=n.enemy.maxHp=Math.floor(STAGES[n.stage].hp*(n.mode==='squad'?2.9:1.7));n.status='active';}p.room=n.id;save(n);
     }else if(c.action==='cast'){
      const a=r?.players.find(a=>a.id===id),art=typeof c.art==='string'&&Object.hasOwn(ARTS,c.art)?ARTS[c.art]:null;
      if(!r||r.id!==c.room||r.status!=='active'||c.round!==r.round||!a||!a.hp||a.choice||!Number.isInteger(c.target))return reject(409,'Turn no longer available');
      if(c.art!=='pass'&&(!art||!a.hand.includes(c.art)||a.resonance<art.cost))return reject(409,'Art unavailable');
      const friendly=art&&['heal','ward','bless'].includes(art.kind);
-     if(friendly?!r.players.some(b=>b.id===c.target&&b.hp>0):c.art==='pass'?c.target!==-1:!(c.target===-1&&r.enemy.hp>0||c.target===-2&&r.add?.hp>0))return reject(400,'Invalid target');
+     if(friendly?!r.players.some(b=>b.id===c.target&&b.hp>0):c.art==='pass'?c.target!==-1:!foes(r).some(([f,i])=>i===c.target&&f.hp>0))return reject(400,'Invalid target');
      a.choice={art:c.art,target:c.target};
      if(r.players.every(b=>!b.hp||b.choice)){
       resolve(r);
@@ -139,7 +167,7 @@ function init(db,town=null){
      save(r);
     }else if(c.action==='leave'){
      if(!r)return reject(409,'No ritual to leave');
-     if(r.status==='active'||r.status==='waiting'){r.status='abandoned';save(r);}
+     if(r.mode==='adaptive'&&r.status==='waiting'&&r.players[0].id!==id){r.players=r.players.filter(a=>a.id!==id);save(r);}else if(r.status==='active'||r.status==='waiting'){r.status='abandoned';save(r);}
      p.room=null;
      if(r.players.every(a=>a.id===id||get(a.id)?.room!==r.id))db.prepare('DELETE FROM ritual_rooms_v1 WHERE id=?').run(r.id);
     }
@@ -149,4 +177,4 @@ function init(db,town=null){
  }
  return {view,command};
 }
-module.exports={init,PATHS,ARTS,STAGES,resolve};
+module.exports={init,PATHS,ARTS,STAGES,resolve,foes,beginAdaptive,FORMATIONS};

@@ -108,6 +108,8 @@ jobs:
       - run: node server/test_settlement.cjs build/zone.wasm
       - run: node server/test_social.cjs build/zone.wasm
       - run: node server/test_realm_four.cjs build/zone.wasm
+      - run: node server/test_adaptive_ritual.cjs build/zone.wasm
+      - run: node server/test_encounter_director.cjs
       - run: node server/test_chat.cjs build/zone.wasm
       - run: node server/test_reports.cjs build/zone.wasm
       - run: node server/test_community.cjs build/zone.wasm build-expedition.html

@@ -9,7 +9,7 @@ const MAX_TICKS=10000, MAX_BODY=512, VERSION=2;
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const token=()=>crypto.randomBytes(32).toString('base64url');
 function provision(db,count=2){
-  if(![2,4].includes(count))throw Error("Provision exactly two or four accounts");
+  if(![2,4,6].includes(count))throw Error("Provision exactly two, four or six accounts");
   db.exec(`CREATE TABLE IF NOT EXISTS players(id INTEGER PRIMARY KEY CHECK(id>=0 AND id<${count}), token_hash TEXT NOT NULL UNIQUE); CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY,v TEXT NOT NULL); CREATE TABLE IF NOT EXISTS ticks(id INTEGER PRIMARY KEY, actions TEXT NOT NULL);`);
   const old=db.prepare('SELECT count(*) AS n FROM players').get().n;
   if(old)throw Error('Already provisioned; preserve existing identities.');
@@ -34,7 +34,7 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true,previewPat
   lock.exec('PRAGMA busy_timeout=0;');
   try{lock.exec('BEGIN IMMEDIATE');}catch(e){throw Error('Party database already has a writer: '+e.message);}
   db=new DatabaseSync(canonical);db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=3000; PRAGMA foreign_keys=ON;');
-  const ids=db.prepare('SELECT id FROM players ORDER BY id').all().map(p=>p.id);const capacity=ids.length;if(![2,4].includes(capacity)||ids.some((id,i)=>id!==i))throw Error('Provision two or four contiguous accounts before starting.');if(capacity===4&&actionTrial)throw Error('Four-account realm does not support the legacy action bridge.');
+  const ids=db.prepare('SELECT id FROM players ORDER BY id').all().map(p=>p.id);const capacity=ids.length;if(![2,4,6].includes(capacity)||ids.some((id,i)=>id!==i))throw Error('Provision two, four or six contiguous accounts before starting.');if(capacity>2&&actionTrial)throw Error('Expanded realm does not support the legacy action bridge.');
   profile.init(db);economy.init(db);
   const town=settlement.init(db), community=social.init(db,town), trials=expedition.service(db,actionTrial),wild=wilderness.service(db,actionTrial),rites=ritual.init(db,town);
   const bytes=fs.readFileSync(wasmPath), signature=VERSION+':'+hash(bytes);
@@ -61,7 +61,7 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true,previewPat
   const send=(res,status,data)=>{if(!res.destroyed){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));}};
   const fail=(res,status,error)=>send(res,status,{error});
   function advance(){
-    if(halted||closing||capacity===4)return;
+    if(halted||closing||capacity>2)return;
     const inCombat=e.zone_info(3)>0&&[0,1].some(i=>e.zone_state(i,6)===2&&e.zone_state(i,2)>0);
     if(!pending.size&&!(realTime&&inCombat))return;
     const batch=[...pending.values()].sort((a,b)=>a.args[0]-b.args[0]);pending.clear();
@@ -83,7 +83,7 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true,previewPat
       const m=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization||'');
       const player=m&&db.prepare('SELECT id FROM players WHERE token_hash=?').get(hash(m[1]));
       if(!player)return fail(res,401,'unauthorized');const id=player.id;
-      if(capacity===4&&['/state','/action','/profile'].includes(req.url))return fail(res,409,'Legacy action campaign requires a two-account realm');
+      if(capacity>2&&['/state','/action','/profile'].includes(req.url))return fail(res,409,'Legacy action campaign requires a two-account realm');
       if(req.method==='GET'&&req.url==='/realm')return send(res,200,{capacity,online:community.population(),legacyAction:capacity===2});
       if(req.method==='GET'&&req.url==='/ritual')return send(res,200,{self:id,ritual:rites.view(id)});
       if(req.method==='GET'&&req.url==='/social')return send(res,200,{self:id,...community.view(id)});
@@ -137,4 +137,4 @@ async function start({dbPath,wasmPath,port=0,tickMs=450,realTime=true,previewPat
   }catch(err){if(server&&server.listening)await new Promise(r=>server.close(r));release();throw err;}
 }
 module.exports={start,provision};
-if(require.main===module){const [mode,dbPath,wasmPath,port,previewPath]=process.argv.slice(2);if(!dbPath)throw Error('Usage: node server/zone.cjs provision DB [2|4] | serve DB WASM [PORT]');if(mode==='provision'){const db=new DatabaseSync(dbPath);try{console.log(JSON.stringify({tokens:provision(db,wasmPath===undefined?2:Number(wasmPath))}));}finally{db.close();}}else if(mode==='serve'){start({dbPath,wasmPath,port:Number(port||8787),previewPath:previewPath||null}).then(z=>console.log('Loopback zone listening on '+z.port)).catch(e=>{console.error(e);process.exitCode=1;});}else throw Error('unknown mode');}
+if(require.main===module){const [mode,dbPath,wasmPath,port,previewPath]=process.argv.slice(2);if(!dbPath)throw Error('Usage: node server/zone.cjs provision DB [2|4|6] | serve DB WASM [PORT]');if(mode==='provision'){const db=new DatabaseSync(dbPath);try{console.log(JSON.stringify({tokens:provision(db,wasmPath===undefined?2:Number(wasmPath))}));}finally{db.close();}}else if(mode==='serve'){start({dbPath,wasmPath,port:Number(port||8787),previewPath:previewPath||null}).then(z=>console.log('Loopback zone listening on '+z.port)).catch(e=>{console.error(e);process.exitCode=1;});}else throw Error('unknown mode');}
