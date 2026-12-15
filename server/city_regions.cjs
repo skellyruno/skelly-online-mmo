@@ -61,6 +61,7 @@ const REGIONS={
  ]}
 };
 // Provisional local dialogue; all transitions are server-owned. No private canon or rewards.
+const quests=require('./city_quests.cjs');
 const DIALOGUES={
  'cathedral-cantor':[
   {text:'The cathedral is a place to remember. What brings you beneath its vault?',choices:[['vows','Tell me about the vows',1],['music','Why is the choir silent?',2]]},
@@ -100,23 +101,27 @@ function init(db){
  function conversation(id,n){const script=DIALOGUES[n?.id],row=script&&convoGet.get(id,n.id);if(!row)return null;const step=script[row.node];if(!step)throw Error('Invalid conversation checkpoint');return {site:n.id,name:n.name,node:row.node,text:step.text,choices:step.choices.map(([key,label])=>({key:n.id+':'+key,label})),complete:!step.choices.length};}
  const seen=db.prepare('SELECT site FROM city_journal_v1 WHERE player=? ORDER BY site'),remember=db.prepare('INSERT OR IGNORE INTO city_journal_v1 VALUES (?,?)');
  function journal(id){const known=new Set(seen.all(id).map(r=>r.site));return Object.values(REGIONS).flatMap(r=>r.sites.filter(n=>n.role==='discovery'&&known.has(n.id)).map(n=>({id:n.id,name:n.name,region:r.name,text:n.dialog})));}
+ const questBook=quests.init(db);
+ const completedTalks=db.prepare('SELECT site,node FROM city_conversation_v1 WHERE player=?');
+ function facts(id){const known=new Set(seen.all(id).map(r=>r.site));for(const row of completedTalks.all(id))if(DIALOGUES[row.site]?.[row.node]?.choices.length===0)known.add(row.site);return known;}
  const get=id=>db.prepare('SELECT region,x,z,ticks FROM city_region_v1 WHERE player=?').get(id)||null;
  const put=(id,p)=>db.prepare('INSERT INTO city_region_v1 VALUES (?,?,?,?,?) ON CONFLICT(player) DO UPDATE SET region=excluded.region,x=excluded.x,z=excluded.z,ticks=excluded.ticks').run(id,p.region,p.x,p.z,p.ticks);
  function view(id,base){
-  const p=get(id);if(!p)return {...base,district:null,door:entry[base.target]||null,journal:journal(id)};
+  const p=get(id);if(!p)return {...base,district:null,door:entry[base.target]||null,journal:journal(id),quests:questBook.view(id,null,facts(id))};
   const r=REGIONS[p.region];if(!r||!clear(r,p.x,p.z)||!Number.isSafeInteger(p.ticks))throw Error('Invalid city region checkpoint');
   const target=r.sites.filter(n=>Math.hypot(p.x-n.x,p.z-n.z)<=1.15).sort((a,b)=>Math.hypot(p.x-a.x,p.z-a.z)-Math.hypot(p.x-b.x,p.z-b.z))[0];
-  return {...base,interior:true,district:p.region,districtName:r.name,chapter:r.chapter,width:r.width,height:r.height,tiles:tiles(r),buildings:[],sites:r.sites.map(n=>({...n,dialog:n.role==='discovery'?'Inspect this landmark to record its inscription.':n.role==='inhabitant'?'Speak to '+n.name+'.':n.dialog,available:true})),target:target?.id||'',x:p.x,z:p.z,spawn:r.spawn,districtTicks:p.ticks,door:null,outdoor:!!r.outdoor,journal:journal(id),conversation:conversation(id,target),message:target?(target.role==='inhabitant'?'Speak to '+target.name+'.':target.role==='discovery'?'Inspect '+target.name+'.':target.dialog):'Explore '+r.name};
+  return {...base,interior:true,district:p.region,districtName:r.name,chapter:r.chapter,width:r.width,height:r.height,tiles:tiles(r),buildings:[],sites:r.sites.map(n=>({...n,dialog:n.role==='discovery'?'Inspect this landmark to record its inscription.':n.role==='inhabitant'?'Speak to '+n.name+'.':n.dialog,available:true})),target:target?.id||'',x:p.x,z:p.z,spawn:r.spawn,districtTicks:p.ticks,door:null,outdoor:!!r.outdoor,journal:journal(id),quests:questBook.view(id,target?.id,facts(id)),conversation:conversation(id,target),message:target?(target.role==='inhabitant'?'Speak to '+target.name+'.':target.role==='discovery'?'Inspect '+target.name+'.':target.dialog):'Explore '+r.name};
  }
  function command(id,base,c){
   const p=get(id);
   if(!p){
-   if(c.op==='dialogue')return {applied:false,message:'Approach an inhabitant first.'};
+   if(['dialogue','quest-accept','quest-turnin'].includes(c.op))return {applied:false,message:'Approach an inhabitant first.'};
    if(c.op!=='district-enter')return null;
    const k=!base.interior&&entry[base.target];if(!k)return {applied:false,message:'Approach a district entrance.'};
    const r=REGIONS[k];put(id,{region:k,x:r.spawn[0],z:r.spawn[1],ticks:0});return {applied:true,message:'Entered '+r.name};
   }
   const r=REGIONS[p.region],v=view(id,base);
+  if(c.op==='quest-accept'||c.op==='quest-turnin')return questBook.command(id,v.target,facts(id),c.op,c.key);
   if(c.op==='district-exit'&&v.target==='district-exit'){db.prepare('DELETE FROM city_region_v1 WHERE player=?').run(id);return {applied:true,message:'Returned to Lantern Square.'};}
   if(c.op==='dialogue'){const n=r.sites.find(n=>n.id===v.target),active=conversation(id,n),script=DIALOGUES[n?.id],choice=active&&script[active.node].choices.find(([key])=>c.key===n.id+':'+key);if(!choice)return {applied:false,message:'Choose an available response while nearby.'};convoPut.run(id,n.id,choice[2]);return {applied:true,message:script[choice[2]].text};}
   if(c.op==='interact'){

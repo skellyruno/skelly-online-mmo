@@ -76,7 +76,7 @@ function init(db,town=null){
  }
  function command(id,c){
   if(!c||typeof c!=='object'||!Number.isSafeInteger(c.sequence)||c.sequence<1||c.sequence>2147483647)return {status:400,error:'Invalid ritual sequence'};
-  const shape={challenge:'action,sequence,stage',equip:'action,item,sequence,slot',familiar:'action,item,sequence',replay:'action,sequence,stage',enroll:'action,name,path,robe,sequence',adopt:'action,name,robe,sequence',lesson:'action,sequence',graduate:'action,sequence',create:'action,path,sequence',deck:'action,deck,sequence',start:'action,mode,sequence',join:'action,room,sequence',cast:'action,art,room,round,sequence,target',leave:'action,sequence'};
+  const shape={'gear-store':'action,item,sequence','gear-restore':'action,item,sequence','gear-lock':'action,item,sequence','gear-unlock':'action,item,sequence',challenge:'action,sequence,stage',equip:'action,item,sequence,slot',familiar:'action,item,sequence',replay:'action,sequence,stage',enroll:'action,name,path,robe,sequence',adopt:'action,name,robe,sequence',lesson:'action,sequence',graduate:'action,sequence',create:'action,path,sequence',deck:'action,deck,sequence',start:'action,mode,sequence',join:'action,room,sequence',cast:'action,art,room,round,sequence,target',leave:'action,sequence'};
   if(typeof c.action!=='string'||!Object.hasOwn(shape,c.action)||Object.keys(c).sort().join(',')!==shape[c.action])return {status:400,error:'Invalid ritual command'};
   db.exec('BEGIN IMMEDIATE');
   try{
@@ -103,6 +103,8 @@ function init(db,town=null){
     }else if(c.action==='graduate'){
      if(r||!p.academy||p.academy.lesson!==2||p.academy.graduated||p.stage!==3||!atAcademy())return reject(409,'Complete all lessons and trials, then return to the academy');
      p.academy.graduated=true;
+    }else if(['gear-store','gear-restore','gear-lock','gear-unlock'].includes(c.action)){
+     if(r||!loadout.manage(p,c.action,c.item))return reject(409,'Item action unavailable outside combat');
     }else if(c.action==='equip'){
      if(r||!loadout.equip(p,c.slot,c.item))return reject(409,'Equip an earned item outside combat');
     }else if(c.action==='familiar'){

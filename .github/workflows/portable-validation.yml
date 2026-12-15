@@ -99,6 +99,7 @@ jobs:
       - run: node server/test_city_regions.cjs
       - run: node server/test_city_discoveries.cjs
       - run: node server/test_city_conversations.cjs
+      - run: node server/test_city_quests.cjs
       - run: node server/test_campaign_balance.cjs
       - run: node server/test_ritual_codex.cjs
       - run: node server/test_ritual_loadout.cjs
