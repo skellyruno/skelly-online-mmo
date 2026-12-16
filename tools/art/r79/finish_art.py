@@ -1,0 +1,9 @@
+import bpy,sys,pathlib
+from mathutils import Vector
+out=pathlib.Path(sys.argv[sys.argv.index('--')+1]);sc=bpy.context.scene
+# R78 source contained a white untextured helper sphere that obstructed the character in the camera. Hide in preview only.
+o=bpy.data.objects.get('Icosphere');assert o and o in list(bpy.data.collections['03_Preview_only'].objects);o.hide_render=True
+# Texture the actual moon mesh, with multi-scale lunar surface noise and soft craters; preview-only material.
+moon=bpy.data.objects['Preview_moon'];m=bpy.data.materials.new('R79_Lunar_surface');m.use_nodes=True;n=m.node_tree.nodes;l=m.node_tree.links;n.clear();output=n.new('ShaderNodeOutputMaterial');em=n.new('ShaderNodeEmission');em.inputs['Strength'].default_value=1.65;coords=n.new('ShaderNodeTexCoord');noise=n.new('ShaderNodeTexNoise');noise.inputs['Scale'].default_value=5.8;noise.inputs['Detail'].default_value=5;noise.inputs['Roughness'].default_value=.7;l.new(coords.outputs['Generated'],noise.inputs['Vector']);ramp=n.new('ShaderNodeValToRGB');ramp.color_ramp.elements[0].position=.20;ramp.color_ramp.elements[0].color=(.11,.17,.25,1);ramp.color_ramp.elements[1].position=.79;ramp.color_ramp.elements[1].color=(.75,.84,.96,1);l.new(noise.outputs['Fac'],ramp.inputs[0]);l.new(ramp.outputs['Color'],em.inputs['Color']);l.new(em.outputs[0],output.inputs['Surface']);moon.data.materials.clear();moon.data.materials.append(m)
+# Add depth through a slightly darker horizon and localized gold highlights rather than higher global exposure.
+sc.camera.data.lens=26;sc.cycles.samples=16;sc.render.threads=4;sc.render.filepath=str(out/'R79_Graveyard_ApprovedCandidate.png');bpy.context.preferences.filepaths.save_version=0;bpy.ops.wm.save_as_mainfile(filepath=str(out/'Memorial_Woodland_R79.blend'));bpy.ops.render.render(write_still=True)

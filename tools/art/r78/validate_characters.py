@@ -1,0 +1,6 @@
+"""Reimport actual priority FBX batch and record rig and clip coverage. Blender only."""
+import bpy,sys,pathlib,json
+root=pathlib.Path(sys.argv[sys.argv.index('--')+1]);items=json.loads((root/'batch.json').read_text())['assets'];reports=[]
+for name in items:
+ p=root/name;expected=json.loads((p/'export.json').read_text());bpy.ops.wm.read_factory_settings(use_empty=True);bpy.ops.import_scene.fbx(filepath=str(p/(name+'.fbx')));rigs=[o for o in bpy.context.scene.objects if o.type=='ARMATURE'];meshes=[o for o in bpy.context.scene.objects if o.type=='MESH'];wanted={n for group in expected['bones'] for n in group};got={b.name for o in rigs for b in o.data.bones};acts=[a.name for a in bpy.data.actions];clips=expected['source_clips'];missing=[c for c in clips if not any(c==a or a.endswith('|'+c) or a.endswith('_'+c) or ('|'+c+'|') in a for a in acts)];reports.append(dict(asset=name,meshes=len(meshes),bones=len(got),source_bones=len(wanted),missing_bones=sorted(wanted-got),source_clips=len(clips),imported_actions=acts,missing_clips=missing));print(name,len(got),len(clips),len(acts),'missing',missing,flush=True)
+(root/'reimport_report.json').write_text(json.dumps(reports,indent=2)+'\n');assert all(r['meshes']>0 and not r['missing_bones'] and not r['missing_clips'] for r in reports)
