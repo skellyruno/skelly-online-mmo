@@ -1,0 +1,10 @@
+'use strict';
+const assert=require('node:assert/strict'),{staticSceneBatches,materialEmission}=require('../web/asset_renderer.js');
+const p={material:0,attributes:{POSITION:0,NORMAL:1,TEXCOORD_0:2},indices:3};
+const doc={scenes:[{nodes:[0,1,2]}],nodes:[{mesh:0},{mesh:0,translation:[3,0,0]},{mesh:1,scale:[-1,1,1]}],meshes:[{primitives:[p]},{primitives:[{...p,material:1}]}],accessors:[{count:3},{count:3},{count:3},{count:3}]};
+const data=[new Float32Array([0,0,0,1,0,0,0,1,0]),new Float32Array([0,0,1,0,0,1,0,0,1]),new Float32Array([0,0,1,0,0,1]),new Uint16Array([0,1,2])];
+const batches=staticSceneBatches({doc,read:i=>data[i].slice()});
+assert.equal(batches.length,2);assert.deepEqual(Array.from(batches[0].idx),[0,1,2,3,4,5]);assert.deepEqual(Array.from(batches[0].position.slice(9)),[3,0,0,4,0,0,3,1,0]);assert.deepEqual(Array.from(batches[1].idx),[0,2,1]);assert.deepEqual(Array.from(batches[0].uv),[0,0,1,0,0,1,0,0,1,0,0,1]);
+assert.deepEqual(materialEmission({emissiveFactor:[1,.5,0],extensions:{KHR_materials_emissive_strength:{emissiveStrength:2.4}}}),[2.4,1.2,0]);assert.deepEqual(materialEmission({}),[0,0,0]);assert.deepEqual(materialEmission({emissiveFactor:[.5,.25,0]}),[.5,.25,0]);
+const path=process.argv[2];if(path){const fs=require('node:fs'),{parse,staticScenePrimitives}=require('../web/asset_renderer.js'),a=parse(fs.readFileSync(path)),original=staticScenePrimitives(a),b=staticSceneBatches(a);assert.equal(original.length,227);assert.equal(b.length,36);assert.equal(b.reduce((n,p)=>n+p.idx.length/3,0),170062);assert.equal(b.reduce((n,p)=>n+p.position.length/3,0),378407);console.log('Private R81 geometry: 227 primitives -> 36 material batches; 170062 triangles, 378407 vertices.');}
+console.log('R7 static batching: materials, transformed geometry, index rebasing, mirrored winding, UV and emissive strength passed.');
