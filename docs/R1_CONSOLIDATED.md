@@ -1,0 +1,11 @@
+# R1 — consolidated development series
+
+Owner requested a reset of revision numbering after R86 asset consolidation. This is a new **development series**, not a repository reset, published release, new game or network protocol change. The authoritative previous source commit is 8a3a49259197f77b827a3162b80fb6e7c4225a2a; its CI run 49724504201 completed successfully. Preserve all prior source history and historical R-numbered paths. New milestone naming proceeds R1, R2, etc. Refer to this series explicitly when disambiguating early legacy releases.
+
+Current private assets: seven preferred character GLBs and seven preferred world GLBs from R86, drawing on R84 and R85 designs. Originals and eight R86 alternates retained. R71 runtime shards, original R68 Sovereign, R73 restoration, R81 editable Graveyard and Blender recovery archives retained. No private art or Drive access links committed.
+
+Conservative topology audit removed 350 provably collapsed faces, 146522 to 146172 triangles, with all original accessor arrays, skeletons and animation fingerprints unchanged. All 14 assets imported into Blender 4.5.17, seven rigs and 56 clip identities. Audit found 28314 opposite-winding pairs and 186 remaining zero-area faces; separate opt-in experiment removed 28308 pairs with exact full vertex attributes and opaque double-sided materials where normals give unambiguous winding. This is NOT promoted. Imported triangle discrepancies remain, full motion/material/visual qualification pending. No runtime replacement or gameplay changes.
+
+Tools: tools/art/r1/audit_topology.py (NumPy + adjacent check_glb.py, run INPUT OUTPUT with a new output directory; optional --repair-pairs for experimental candidate), import_audit.py (real Blender background import). Private R1 character archive SHA256 951f6335e386ff1e6ca2c3b22d21b0519132cea858cb7135a6075a9754d90a5d; world archive SHA256 1b4d9f3128b024def2977bb2e93910edb41d8844a07957987af73f29cf94152c. Archive manifest checks passed locally. R1 is a candidate development checkpoint only.
+
+Next gates: anatomical skull and statue sculpting, cloth and modular armor, castle interiors, mesh deformation and normal qualification, staged gameplay asset integration. Unity 6 primary; preserve WebGL, Unreal fallback, server, Sovereign and Underground separation.
