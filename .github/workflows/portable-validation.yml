@@ -66,8 +66,18 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Install available compiler and linker
-        run: sudo apt-get update && sudo apt-get install -y clang lld
+      - name: Verify available compiler and linker
+        shell: bash
+        run: |
+          probe() {
+            printf 'extern "C" int probe(){return 1;}\n' | clang++ --target=wasm32 -nostdlib -Wl,--no-entry -Wl,--export=probe -x c++ - -o "$RUNNER_TEMP/skell-compiler-probe.wasm"
+          }
+          if ! probe; then
+            # Only Ubuntu sources are needed; unrelated runner vendor mirrors can fail.
+            sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+            sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- install -y clang lld
+            probe
+          fi
       - name: Use Node 22 with built-in SQLite
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -85,6 +95,7 @@ jobs:
       - run: node tests/r58_art_tests.cjs
       - run: node tests/r72_boss_transition_tests.cjs
       - run: node tests/r72_woodland_tests.cjs
+      - run: node tests/r75_graveyard_tests.cjs
       - run: node tests/r49_scene_tests.cjs
       - run: python3 web/build.py build-awakening.html
       - run: python3 web/build_expedition.py build-expedition.html --wasm build-expedition.wasm
