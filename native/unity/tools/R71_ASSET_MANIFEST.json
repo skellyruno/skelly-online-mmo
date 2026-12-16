@@ -1,0 +1,1492 @@
+{
+  "source": "R71 recovery: R70 preserved + pinned R44/R52 fallback candidates",
+  "qualification": {
+    "partial": true,
+    "deltaModels": [
+      "buried-bellkeeper-awakened",
+      "buried-bellkeeper-awakened-low",
+      "returned-ash",
+      "returned-ash-low",
+      "returned-crimson",
+      "returned-verdant",
+      "ritual_dais_archive",
+      "ritual_dais_floor",
+      "ritual_dais_graveyard",
+      "ritual_dais_lantern",
+      "ritual_dais_ossuary"
+    ],
+    "baseSha256": null,
+    "completeR68Verified": false,
+    "r57Summons": {
+      "choir-of-echoes": "11f8c4c972b0af6f704abd20a5084bc96b8c3d9000843e352c75bf3f0d9bf058",
+      "choir-of-echoes-low": "5147ef62e20be66e01785f5591609b82748e9df96a6aea9ea031e2df09502e71",
+      "grave-host": "85150aa225e629907368c04321e6cb41d7910b40b7ced00937a1d81cf2c8641e",
+      "grave-host-low": "a889e9798a8e1a82a94d2059d98e969eb69210c804d1d35c2fe99ed287ac364e",
+      "iron-colossus": "4bc5444a5824c861cd2f2f206aebaca541be57b2d3f8b9f61224aa237eddc1a7",
+      "iron-colossus-low": "4cf2e2e630d26ce52de6a7816d66995cac2f73e1f46e856b752dd1e67c30b630",
+      "mirror-wraith": "c95933aa528a3367829cee7f58713333e12a314ec6aaa7d8a5072f8f82e3f52a",
+      "mirror-wraith-low": "fa5fce64be754a5fea1a3e4f189f89b445dd9600e43cc99ec7d9b69d7e00bbd5",
+      "storm-phoenix": "c54b7e4af35bc3ae4c747f6351222b78bdad98a53cd08661d72348ff7a8f60c0",
+      "storm-phoenix-low": "937f986923697452b17a69aa5a4f3fae5ee6ae3fbad320eed475ca15154c4980",
+      "sun-crown": "5f76c96ed706979d90c5a62947c5bf525d24ed6898b10dc0dfdd20926e844f3e",
+      "sun-crown-low": "25d1ee9ba236084f62cd4c1ab5ec02291cc9a567df0c855b47594b4869173da7",
+      "void-serpent": "238f5ffd62603fde29ae5860d939967507dea708e3e598eed21ab2ef8b6165e4",
+      "void-serpent-low": "e35feb4323c96ba501c49cebdc9ab07d3657382f91b771bdbc9d738629950b51"
+    },
+    "r57ArchiveSha256": "e9d1246ad86b2e54e02207f8acab433653841a0b3f3234ea241eebdc5570b773",
+    "modelProvenance": {
+      "buried-bellkeeper-awakened-low": {
+        "revision": "R70 preserved",
+        "sha256": "1236eea78019bb767c3b14e87f2af93095049bad06ceba5f934dd178a64f737a"
+      },
+      "buried-bellkeeper-awakened": {
+        "revision": "R70 preserved",
+        "sha256": "4b060b1aad4880f19c4f456888cca498bd8e86b6153a85234f3069b0552608ea"
+      },
+      "returned-ash-low": {
+        "revision": "R70 preserved",
+        "sha256": "7bc21a56013e0fb80cb57eb4ac7e8fedc56e8b21f6b9d448a182acc6d8fff1dc"
+      },
+      "returned-ash": {
+        "revision": "R70 preserved",
+        "sha256": "812a0e88bdac6c11e6c6e5f9262eeb4349c1f6727e24b4143a77fe98bbbadeaf"
+      },
+      "returned-crimson": {
+        "revision": "R70 preserved",
+        "sha256": "56ce25f6565984688ff08bec2f8a562da2040fce5d689900dee3243f6b898c8d"
+      },
+      "returned-verdant": {
+        "revision": "R70 preserved",
+        "sha256": "cd39a16536885eeaa3c8cb763032d2be4a84b466400870dd5836e2f010883632"
+      },
+      "ritual_dais_archive": {
+        "revision": "R70 preserved",
+        "sha256": "b671e9d806e718c29eddfa0f72d2abe1de39eb3b81dd78469be0293bf1944859"
+      },
+      "ritual_dais_floor": {
+        "revision": "R70 preserved",
+        "sha256": "e8a251721c1722f174086d30f0982d60ced3d46da578baa9e00ce8d4dd42514a"
+      },
+      "ritual_dais_graveyard": {
+        "revision": "R70 preserved",
+        "sha256": "95d73e5df14f16375019cd749761084d6c5faf038d89396b8a5a9b492500979e"
+      },
+      "ritual_dais_lantern": {
+        "revision": "R70 preserved",
+        "sha256": "b28cb3877d149b297873168130b19eff1367abea5c29f48af2727c4fb3ba5910"
+      },
+      "ritual_dais_ossuary": {
+        "revision": "R70 preserved",
+        "sha256": "3f6c4bf40a1b9dd6640bd3ea87fd76be84fbc7523eab4ba97769f8306519019f"
+      },
+      "choir-of-echoes": {
+        "revision": "R70 preserved",
+        "sha256": "11f8c4c972b0af6f704abd20a5084bc96b8c3d9000843e352c75bf3f0d9bf058"
+      },
+      "choir-of-echoes-low": {
+        "revision": "R70 preserved",
+        "sha256": "5147ef62e20be66e01785f5591609b82748e9df96a6aea9ea031e2df09502e71"
+      },
+      "grave-host": {
+        "revision": "R70 preserved",
+        "sha256": "85150aa225e629907368c04321e6cb41d7910b40b7ced00937a1d81cf2c8641e"
+      },
+      "grave-host-low": {
+        "revision": "R70 preserved",
+        "sha256": "a889e9798a8e1a82a94d2059d98e969eb69210c804d1d35c2fe99ed287ac364e"
+      },
+      "iron-colossus": {
+        "revision": "R70 preserved",
+        "sha256": "4bc5444a5824c861cd2f2f206aebaca541be57b2d3f8b9f61224aa237eddc1a7"
+      },
+      "iron-colossus-low": {
+        "revision": "R70 preserved",
+        "sha256": "4cf2e2e630d26ce52de6a7816d66995cac2f73e1f46e856b752dd1e67c30b630"
+      },
+      "mirror-wraith": {
+        "revision": "R70 preserved",
+        "sha256": "c95933aa528a3367829cee7f58713333e12a314ec6aaa7d8a5072f8f82e3f52a"
+      },
+      "mirror-wraith-low": {
+        "revision": "R70 preserved",
+        "sha256": "fa5fce64be754a5fea1a3e4f189f89b445dd9600e43cc99ec7d9b69d7e00bbd5"
+      },
+      "storm-phoenix": {
+        "revision": "R70 preserved",
+        "sha256": "c54b7e4af35bc3ae4c747f6351222b78bdad98a53cd08661d72348ff7a8f60c0"
+      },
+      "storm-phoenix-low": {
+        "revision": "R70 preserved",
+        "sha256": "937f986923697452b17a69aa5a4f3fae5ee6ae3fbad320eed475ca15154c4980"
+      },
+      "sun-crown": {
+        "revision": "R70 preserved",
+        "sha256": "5f76c96ed706979d90c5a62947c5bf525d24ed6898b10dc0dfdd20926e844f3e"
+      },
+      "sun-crown-low": {
+        "revision": "R70 preserved",
+        "sha256": "25d1ee9ba236084f62cd4c1ab5ec02291cc9a567df0c855b47594b4869173da7"
+      },
+      "void-serpent": {
+        "revision": "R70 preserved",
+        "sha256": "238f5ffd62603fde29ae5860d939967507dea708e3e598eed21ab2ef8b6165e4"
+      },
+      "void-serpent-low": {
+        "revision": "R70 preserved",
+        "sha256": "e35feb4323c96ba501c49cebdc9ab07d3657382f91b771bdbc9d738629950b51"
+      },
+      "bound-echo": {
+        "revision": "R44",
+        "path": "Candidates/enemies/bound-echo/bound-echo_LOD0.glb",
+        "sha256": "e91a5a5852f8e0b22122cb31763fa68a8c94a74cdc493c6a4640942869d4e1ea"
+      },
+      "bound-echo-low": {
+        "revision": "R44",
+        "path": "Candidates/enemies/bound-echo/bound-echo_LOD1.glb",
+        "sha256": "43d55daefb48af8832f403dd287236d3718a472ff4052ec0434f6eda79028591"
+      },
+      "buried-bellkeeper": {
+        "revision": "R44",
+        "path": "Candidates/enemies/buried-bellkeeper/buried-bellkeeper_LOD0.glb",
+        "sha256": "b44de434de364ee84249972b80d891ec95e10e622f3dadfdae966a5978ae9644"
+      },
+      "buried-bellkeeper-low": {
+        "revision": "R44",
+        "path": "Candidates/enemies/buried-bellkeeper/buried-bellkeeper_LOD1.glb",
+        "sha256": "70b45f20b6cfc633914b860337c1be540709eb11901187a16d9f22808498bd51"
+      },
+      "hollow-initiate": {
+        "revision": "R44",
+        "path": "Candidates/enemies/hollow-initiate/hollow-initiate_LOD0.glb",
+        "sha256": "60a0938196a893702da50f84571c7bb25ee111900a7ffefe23681c82b5d90d4f"
+      },
+      "hollow-initiate-low": {
+        "revision": "R44",
+        "path": "Candidates/enemies/hollow-initiate/hollow-initiate_LOD1.glb",
+        "sha256": "84deab1983f5964780ff03177c1c8dec6f6e012db5c311d793b7efea881763f7"
+      },
+      "inkbound-revenant": {
+        "revision": "R44",
+        "path": "Candidates/enemies/inkbound-revenant/inkbound-revenant_LOD0.glb",
+        "sha256": "e357e50a27438d335c9723736eacc2feaf8936b964dbdd7553f20c194208a51d"
+      },
+      "inkbound-revenant-low": {
+        "revision": "R44",
+        "path": "Candidates/enemies/inkbound-revenant/inkbound-revenant_LOD1.glb",
+        "sha256": "0c328e2d57da3ff248d26908d89463e417cc76202f593825c9467a3833858cdb"
+      },
+      "keeper-of-the-threshold": {
+        "revision": "R44",
+        "path": "Candidates/enemies/keeper-of-the-threshold/keeper-of-the-threshold_LOD0.glb",
+        "sha256": "27f40fa60a635ec288659075570fb036d41b5fcef6c95c937ac8ab54c6c6b268"
+      },
+      "keeper-of-the-threshold-low": {
+        "revision": "R44",
+        "path": "Candidates/enemies/keeper-of-the-threshold/keeper-of-the-threshold_LOD1.glb",
+        "sha256": "4d52613c7e2f0d86396eee84e5e21370b3aef13c9412e8b4bb4d9a160aca384f"
+      },
+      "nameless-reliquary-guardian": {
+        "revision": "R44",
+        "path": "Candidates/enemies/nameless-reliquary-guardian/nameless-reliquary-guardian_LOD0.glb",
+        "sha256": "136df49aa661eaf884748c2c4cd79ca207eaefd223485ae7a744ad99f4a72cb7"
+      },
+      "nameless-reliquary-guardian-low": {
+        "revision": "R44",
+        "path": "Candidates/enemies/nameless-reliquary-guardian/nameless-reliquary-guardian_LOD1.glb",
+        "sha256": "f23da9e4dc1441655f085b788af99dc3a06bd7cafd9745023ceccde9b4ec5658"
+      },
+      "veiled-sentinel": {
+        "revision": "R44",
+        "path": "Candidates/enemies/veiled-sentinel/veiled-sentinel_LOD0.glb",
+        "sha256": "18d24ed6059b12e010a40655cecc9c4c542e48c7efd609666e40e79210ee1402"
+      },
+      "veiled-sentinel-low": {
+        "revision": "R44",
+        "path": "Candidates/enemies/veiled-sentinel/veiled-sentinel_LOD1.glb",
+        "sha256": "e15b552e12a06c39bcb5e8b4502dd9d238457c042581f39cb68064b80b1226fc"
+      },
+      "gothic_floor_tile": {
+        "revision": "R44",
+        "path": "Candidates/environment/academy_kit/gothic_floor_tile.glb",
+        "sha256": "5f9518cb4759992532c8ffb30d3b3036bb1b92c03be0e7f27e68035c57599a1e"
+      },
+      "gothic_fluted_pillar": {
+        "revision": "R52",
+        "path": "Candidates/environment/academy_kit/gothic_fluted_pillar.glb",
+        "sha256": "3689740750b47b37309be35210078beb935dd62979847e12ffbd5f2335864f72"
+      },
+      "gothic_grand_stairs": {
+        "revision": "R44",
+        "path": "Candidates/environment/academy_kit/gothic_grand_stairs.glb",
+        "sha256": "60c23cdf8e20044531c4f60d5c526e54fcd1266011a05b0be24fd3f0721bdb7d"
+      },
+      "gothic_lantern_post": {
+        "revision": "R52",
+        "path": "Candidates/environment/academy_kit/gothic_lantern_post.glb",
+        "sha256": "4addcb256ef37a0743e03719a6cd7f13b678e9118228850196fc98bdef6c29d6"
+      },
+      "gothic_pointed_archway": {
+        "revision": "R44",
+        "path": "Candidates/environment/academy_kit/gothic_pointed_archway.glb",
+        "sha256": "f54ec234facc7d832dc43489b8bbf58a762fd38214edd9664bb5760d5cfb94fb"
+      },
+      "gothic_ribbed_vault": {
+        "revision": "R44",
+        "path": "Candidates/environment/academy_kit/gothic_ribbed_vault.glb",
+        "sha256": "888433714fb5b504f5cbadae7da5f3db05ec134d10fe715b80d42fa64ff5a8cc"
+      },
+      "gothic_wall_lancet": {
+        "revision": "R44",
+        "path": "Candidates/environment/academy_kit/gothic_wall_lancet.glb",
+        "sha256": "0fc040b6fd4cb90e3119fbf66b1d06fdc926040b3705c7c4d02b756fce673382"
+      },
+      "archive_astrolabe_desk": {
+        "revision": "R44",
+        "path": "Candidates/environment/archive_kit/archive_astrolabe_desk.glb",
+        "sha256": "6bc3a9f8e1ab11da28d50fe2598cae69c27cf5eacff5e309bc9ccdc89c785dc9"
+      },
+      "archive_bookshelf": {
+        "revision": "R44",
+        "path": "Candidates/environment/archive_kit/archive_bookshelf.glb",
+        "sha256": "ecabcfd3a7d91e15aa4f2daf098b8f5218c9f80e6b67f1e28a5d05495edcd9f4"
+      },
+      "archive_lectern": {
+        "revision": "R44",
+        "path": "Candidates/environment/archive_kit/archive_lectern.glb",
+        "sha256": "411e943ca84adc7d6963cab3b6b626637c38a9c98ee0d2cd0219e46b31af69d6"
+      },
+      "catacomb_ossuary_wall": {
+        "revision": "R44",
+        "path": "Candidates/environment/catacomb_kit/catacomb_ossuary_wall.glb",
+        "sha256": "603c169de70de374f9ce2fbcfc13332fc789f5f3e2c3537ed326475362c21572"
+      },
+      "catacomb_ritual_brazier": {
+        "revision": "R44",
+        "path": "Candidates/environment/catacomb_kit/catacomb_ritual_brazier.glb",
+        "sha256": "1e44d8bf4c6a0ba19a66fecf98c01d28aa5d69f326e0857ffe8ba75aa8dbc548"
+      },
+      "catacomb_sarcophagus": {
+        "revision": "R44",
+        "path": "Candidates/environment/catacomb_kit/catacomb_sarcophagus.glb",
+        "sha256": "50598fde64a68a8a0583e6d5f7c61d520f92782fb6b3cf8a68849582a0d17982"
+      },
+      "graveyard_headstone": {
+        "revision": "R44",
+        "path": "Candidates/environment/graveyard_hollowwood_kit/graveyard_headstone.glb",
+        "sha256": "9102fdf95fb1505ba398f22b45880919951d5504562531ea167c6644ebe85f32"
+      },
+      "graveyard_mausoleum": {
+        "revision": "R44",
+        "path": "Candidates/environment/graveyard_hollowwood_kit/graveyard_mausoleum.glb",
+        "sha256": "ad0d0db8f66883f292cb728d542e8a14c959583f5d394bb7eb50ed357c48cdc8"
+      },
+      "hollowwood_gnarled_tree": {
+        "revision": "R52",
+        "path": "Candidates/environment/graveyard_hollowwood_kit/hollowwood_gnarled_tree.glb",
+        "sha256": "7a8b871b77b0d364bd00f8506400c0d7e67b9db4e7c46ecb084ac09bbcf0fea9"
+      },
+      "ruined_causeway_arch": {
+        "revision": "R44",
+        "path": "Candidates/environment/graveyard_hollowwood_kit/ruined_causeway_arch.glb",
+        "sha256": "f3a24be6f527d71f06f55067850e85ec7adc2028a66bd21cbba2501866715c04"
+      },
+      "path_obelisk": {
+        "revision": "R44",
+        "path": "Candidates/environment/ritual_chamber_kit/path_obelisk.glb",
+        "sha256": "ff45228adb637dd9b149367c24f37e3a342850e8b9850a101f59d91d39f7b1f8"
+      },
+      "bone-moth_rank1": {
+        "revision": "R44",
+        "path": "Candidates/familiars/bone-moth/bone-moth_Rank1.glb",
+        "sha256": "dc8f574f728e590157acc8e1ddbc6bc005fc7f072f5cd9475c20597a292bef45"
+      },
+      "bone-moth_rank3": {
+        "revision": "R44",
+        "path": "Candidates/familiars/bone-moth/bone-moth_Rank3.glb",
+        "sha256": "b5c51f4fd0a5e09b43b6b6d30535b8a16ec10a8b4c7d4d8681b2f66a8d771102"
+      },
+      "bone-moth_rank5": {
+        "revision": "R44",
+        "path": "Candidates/familiars/bone-moth/bone-moth_Rank5.glb",
+        "sha256": "26cc64a82a5881f8c26e647e6022e441a7fd5fbbc019635ccae3a9879f242fd6"
+      },
+      "grave-raven_rank1": {
+        "revision": "R44",
+        "path": "Candidates/familiars/grave-raven/grave-raven_Rank1.glb",
+        "sha256": "2240a7cf52f644ebd2d2647127e4c2c68a14cf406a1c9fd65112076f33648c62"
+      },
+      "grave-raven_rank3": {
+        "revision": "R44",
+        "path": "Candidates/familiars/grave-raven/grave-raven_Rank3.glb",
+        "sha256": "9fdf7174e38177dd2e9f68efa11784f3c8e235ff8d28e2c4387c1b96f7642d9d"
+      },
+      "grave-raven_rank5": {
+        "revision": "R44",
+        "path": "Candidates/familiars/grave-raven/grave-raven_Rank5.glb",
+        "sha256": "aecfafc71d38e57baeb87576e81d28c74426040a0228d1fdc2e3e647de2d303b"
+      },
+      "lantern-wisp_rank1": {
+        "revision": "R44",
+        "path": "Candidates/familiars/lantern-wisp/lantern-wisp_Rank1.glb",
+        "sha256": "5952802c76e98f16a7d382a2e5a42b62a22f70a00f2cf988dbc709f7e5c209ae"
+      },
+      "lantern-wisp_rank3": {
+        "revision": "R44",
+        "path": "Candidates/familiars/lantern-wisp/lantern-wisp_Rank3.glb",
+        "sha256": "f6fcf5a87561c847ae21bb03cdaf2abc29a26bdcd1cb2696bc93b86ca8fe1a46"
+      },
+      "lantern-wisp_rank5": {
+        "revision": "R44",
+        "path": "Candidates/familiars/lantern-wisp/lantern-wisp_Rank5.glb",
+        "sha256": "35577f59317aec52ef5f2d16526d290618c70c8a47c30991da1e6b631b40515e"
+      },
+      "bone-archivist": {
+        "revision": "R44",
+        "path": "Candidates/masters/bone-archivist/bone-archivist_LOD0.glb",
+        "sha256": "4abe63c08fc9d70a1765e39b601cd7f47005e0beb1138ed4f0117233c0467ca2"
+      },
+      "bone-archivist-low": {
+        "revision": "R44",
+        "path": "Candidates/masters/bone-archivist/bone-archivist_LOD1.glb",
+        "sha256": "71429f44ad2c47967318542330742f058d64d534047435fd646e74156a09d6df"
+      },
+      "dawn-custodian": {
+        "revision": "R44",
+        "path": "Candidates/masters/dawn-custodian/dawn-custodian_LOD0.glb",
+        "sha256": "7c6e492ed30702a7a2166ae26946cb328d166ecc0c5ca888c6a3c9e004adadbb"
+      },
+      "dawn-custodian-low": {
+        "revision": "R44",
+        "path": "Candidates/masters/dawn-custodian/dawn-custodian_LOD1.glb",
+        "sha256": "33bc32542082c45f866e8134273cf5fad7628dc9df5a4ad0efa8d819109b180f"
+      },
+      "ember-warden": {
+        "revision": "R44",
+        "path": "Candidates/masters/ember-warden/ember-warden_LOD0.glb",
+        "sha256": "7b22ce1fa2482beecabcccfc2b90f22b2ca182f178b754b3b768ec7f44b0b17f"
+      },
+      "ember-warden-low": {
+        "revision": "R44",
+        "path": "Candidates/masters/ember-warden/ember-warden_LOD1.glb",
+        "sha256": "755b39af6f282a7ada59b0e657b394df76c7cf2f7fa7450e95089aefdd3773fb"
+      },
+      "iron-pilgrim": {
+        "revision": "R44",
+        "path": "Candidates/masters/iron-pilgrim/iron-pilgrim_LOD0.glb",
+        "sha256": "a70a978f6ae614b6d444d3427a0205a510eb37a39d11c60ebb5d8330d03a793c"
+      },
+      "iron-pilgrim-low": {
+        "revision": "R44",
+        "path": "Candidates/masters/iron-pilgrim/iron-pilgrim_LOD1.glb",
+        "sha256": "2b1c285329b8f3d9c7be9a64cf2a3c2c1fe9372c81bf72e20d9dd1193a4023e6"
+      },
+      "mirror-sage": {
+        "revision": "R44",
+        "path": "Candidates/masters/mirror-sage/mirror-sage_LOD0.glb",
+        "sha256": "82ccc4ef27933220a90235edff87cf3a3173e833c17ae98d9677821732a67c73"
+      },
+      "mirror-sage-low": {
+        "revision": "R44",
+        "path": "Candidates/masters/mirror-sage/mirror-sage_LOD1.glb",
+        "sha256": "095b247daac0f6069ec5aa2e2272e84f24fe5b4d2febd734a62200edbc0fda4a"
+      },
+      "silent-conductor": {
+        "revision": "R44",
+        "path": "Candidates/masters/silent-conductor/silent-conductor_LOD0.glb",
+        "sha256": "494692b86ca4167a2fa04f5bcacf5931d30cfdda519d6f0df7cca348464bb76b"
+      },
+      "silent-conductor-low": {
+        "revision": "R44",
+        "path": "Candidates/masters/silent-conductor/silent-conductor_LOD1.glb",
+        "sha256": "c9c92114aa2dea9e1cc515a396f92b27144649b350359480dab79508a4d2623a"
+      },
+      "veiled-oracle": {
+        "revision": "R44",
+        "path": "Candidates/masters/veiled-oracle/veiled-oracle_LOD0.glb",
+        "sha256": "a633a0779a81fc4657a65736ca9d79294fdd4b5c43addf58282f1365d2a7f6b7"
+      },
+      "veiled-oracle-low": {
+        "revision": "R44",
+        "path": "Candidates/masters/veiled-oracle/veiled-oracle_LOD1.glb",
+        "sha256": "c7cda96ed4f981f9e2918a14766d42a65fb7382f9f841248a3e082133a41e66c"
+      }
+    },
+    "audioProvenance": {
+      "spells/spell_attack": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/spells/spell_attack.wav",
+        "sha256": "e9e64919e4cc2c51f41a0b4befd48aa5a0ad12bef2541cc752e8f15deda12010"
+      },
+      "spells/spell_bless": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/spells/spell_bless.wav",
+        "sha256": "8ebb7baee1f3661973378eff235d79a8822ed69d0449ad7c89e71101d094257b"
+      },
+      "spells/spell_curse": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/spells/spell_curse.wav",
+        "sha256": "48f7eff5549706858c6efc4b1672203ed388499cdfbfe96bc50ab8354248ac37"
+      },
+      "spells/spell_drain": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/spells/spell_drain.wav",
+        "sha256": "1a8a7c22ba84bc95592b1427bc6e4bca7f52d20af9d66709e1abf24820e073ec"
+      },
+      "spells/spell_heal": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/spells/spell_heal.wav",
+        "sha256": "9b3a6d4cc4dd3e9308c10ccee8367bb52704439019b5c54a906a7af33fc29e29"
+      },
+      "spells/spell_ward": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/spells/spell_ward.wav",
+        "sha256": "cd2f061217a3bc0c5febb5f20a76f78cf18bfa3b4816d9bf81b737c4e57987dc"
+      },
+      "summons/choir-of-echoes/creature": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/choir-of-echoes/creature.wav",
+        "sha256": "39c2438e4159b37a2f0d50d591588229095775dcd3c6ae46e192bf361e678fc0"
+      },
+      "summons/choir-of-echoes/impact": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/choir-of-echoes/impact.wav",
+        "sha256": "92163be7469c7c3d27887702bb51da94791f0159cd131cc9679507febf322e27"
+      },
+      "summons/choir-of-echoes/manifestation": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/choir-of-echoes/manifestation.wav",
+        "sha256": "d7c3418efbc4cabf7fadf6a1c8cd41cf875533dc8fe3bcb4360611fa6737df43"
+      },
+      "summons/choir-of-echoes/pre_cast": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/choir-of-echoes/pre_cast.wav",
+        "sha256": "06e06eb7157ab120328f3477fda0d0d1ce56c48b3b8f12967dbcc6e8bf2e534d"
+      },
+      "summons/choir-of-echoes/tail": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/choir-of-echoes/tail.wav",
+        "sha256": "d8da79abe6958823da048e32620f611ccc2d515ae0b026e9790392b428f416e6"
+      },
+      "summons/grave-host/creature": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/grave-host/creature.wav",
+        "sha256": "9ce963569377daf2e6049bcf35fdb6eb10c976b524ab6cb5ab5952771b741e36"
+      },
+      "summons/grave-host/impact": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/grave-host/impact.wav",
+        "sha256": "b57e070f5ae37ea7cfd687d3fb3a7a26aeeb231132e5fde42984079e21aa5b24"
+      },
+      "summons/grave-host/manifestation": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/grave-host/manifestation.wav",
+        "sha256": "f2dec30bac3513429a71b686c4a159551d4b507986894bb2f42c92c43043a4da"
+      },
+      "summons/grave-host/pre_cast": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/grave-host/pre_cast.wav",
+        "sha256": "ea97166a63e0444af911e4bc8e668a175befbe6b8836e8c8b87bcd4ca01f4cbc"
+      },
+      "summons/grave-host/tail": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/grave-host/tail.wav",
+        "sha256": "cead158949e46e5b0808756fe1e3e901395316751c6bc9aa4d13d528ec245399"
+      },
+      "summons/iron-colossus/creature": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/iron-colossus/creature.wav",
+        "sha256": "6db7522a3cee95cc7d93501b5e2214ae8188610b2d5ca2d04393e4a10532cf2e"
+      },
+      "summons/iron-colossus/impact": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/iron-colossus/impact.wav",
+        "sha256": "b9ba80cc9acdd4cdaa51cb2abe540ca5bcefb04fcca22a56eb97bb27e884f9fd"
+      },
+      "summons/iron-colossus/manifestation": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/iron-colossus/manifestation.wav",
+        "sha256": "c5a446b0f95f3b447b428b909d4e901bc2f3a9a8f1bff78f4c0c2915565bb985"
+      },
+      "summons/iron-colossus/pre_cast": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/iron-colossus/pre_cast.wav",
+        "sha256": "a6146ed4383942455c39400e4c8c02cf38f9012b7373cf9eec71b988c5674971"
+      },
+      "summons/iron-colossus/tail": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/iron-colossus/tail.wav",
+        "sha256": "a25791761e00c5614f743898215d41829da2cb62ebe08ebae752bd9098d6739f"
+      },
+      "summons/mirror-wraith/creature": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/mirror-wraith/creature.wav",
+        "sha256": "e38573d427d036e35a85c2a433ea108580f17a4998a899560468095ec8049afd"
+      },
+      "summons/mirror-wraith/impact": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/mirror-wraith/impact.wav",
+        "sha256": "ea6ec92ef5b6cdaca8d44cc725640786d07a4f66e6b26669f7752082435d7ab0"
+      },
+      "summons/mirror-wraith/manifestation": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/mirror-wraith/manifestation.wav",
+        "sha256": "2638fdb0c132455a6bf01ffb52a8258db47d254eae63f7b28536828d2872664a"
+      },
+      "summons/mirror-wraith/pre_cast": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/mirror-wraith/pre_cast.wav",
+        "sha256": "8e476b9328e5ac6bd5f9ee47be7361f57183eb3669f9db05bf1b509509c199d9"
+      },
+      "summons/mirror-wraith/tail": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/mirror-wraith/tail.wav",
+        "sha256": "87ad109a492ffc40433922a2b21ff111fad1f57ebc5d78184204e84388ca57bc"
+      },
+      "summons/storm-phoenix/creature": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/storm-phoenix/creature.wav",
+        "sha256": "71658f9672ec9ca534c40e2330e41b2533e31839c01eb78873fd7d0a6ffca75b"
+      },
+      "summons/storm-phoenix/impact": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/storm-phoenix/impact.wav",
+        "sha256": "bafcbd6eaa879ea270a1733f20b6cb4d27954ba96e1d447c2d67d13d14cfb193"
+      },
+      "summons/storm-phoenix/manifestation": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/storm-phoenix/manifestation.wav",
+        "sha256": "8f19ef72abf0e26e0e4073968b2c9048ea771115dd0a68c59f590579c1f076b3"
+      },
+      "summons/storm-phoenix/pre_cast": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/storm-phoenix/pre_cast.wav",
+        "sha256": "b7fa1a2c1b6c77024553ca9a544f002e4fe31759fc087cc8e42ad7f364e34cc7"
+      },
+      "summons/storm-phoenix/tail": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/storm-phoenix/tail.wav",
+        "sha256": "ec45bba42b4522c49c4cb9cdfffda63492fd848bce67c39221971bea350b017c"
+      },
+      "summons/sun-crown/creature": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/sun-crown/creature.wav",
+        "sha256": "47e2145f7e4b0e16497fd8c34246777b9ebc133cbfcf022cddad8a793b5af504"
+      },
+      "summons/sun-crown/impact": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/sun-crown/impact.wav",
+        "sha256": "ba64051017987346b037222a5adc34118a5b6692ac4e6e18e03511893cabbfd8"
+      },
+      "summons/sun-crown/manifestation": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/sun-crown/manifestation.wav",
+        "sha256": "0ce00de7027896fd8a94f61c885691459bb076b20041928171b5b5226a68e622"
+      },
+      "summons/sun-crown/pre_cast": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/sun-crown/pre_cast.wav",
+        "sha256": "c610f666e81531310635b9cabfbefcc7010e91190219d871f112f18d2f2a9c3a"
+      },
+      "summons/sun-crown/tail": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/sun-crown/tail.wav",
+        "sha256": "103edbac68535004120c0fab077af39b67c84828eebcbbfa6b2726e3be2b1c85"
+      },
+      "summons/void-serpent/creature": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/void-serpent/creature.wav",
+        "sha256": "aaffca24c52314eaf51252db52dd9de2d4cce8da15683bf66ca7ec73ef7619f6"
+      },
+      "summons/void-serpent/impact": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/void-serpent/impact.wav",
+        "sha256": "c8fb69ffb4303912c4bfca1e16688a8fece0c379b1ab7c930d41cdc7b9b1c3f0"
+      },
+      "summons/void-serpent/manifestation": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/void-serpent/manifestation.wav",
+        "sha256": "c03319b9b9c602cf5a432b9997e7c8fa833cbdc5ed5c83e2cb38f47eaa55a449"
+      },
+      "summons/void-serpent/pre_cast": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/void-serpent/pre_cast.wav",
+        "sha256": "09e97a881c026ef1fedf89122fec5d8235863ddc03ee3553660fa32b8c36fe7e"
+      },
+      "summons/void-serpent/tail": {
+        "revision": "R44 synthesized candidate",
+        "path": "Candidates/audio/summons/void-serpent/tail.wav",
+        "sha256": "3b4c39317d9d270d998517c0c0ee967e45b46b2823756cd004bcf51fbadd9d67"
+      }
+    },
+    "missingExactPredecessor": true
+  },
+  "files": {
+    "models/archive_astrolabe_desk.glb": {
+      "type": "models",
+      "key": "archive_astrolabe_desk",
+      "bytes": 1084088,
+      "sha256": "6bc3a9f8e1ab11da28d50fe2598cae69c27cf5eacff5e309bc9ccdc89c785dc9"
+    },
+    "models/archive_bookshelf.glb": {
+      "type": "models",
+      "key": "archive_bookshelf",
+      "bytes": 1294696,
+      "sha256": "ecabcfd3a7d91e15aa4f2daf098b8f5218c9f80e6b67f1e28a5d05495edcd9f4"
+    },
+    "models/archive_lectern.glb": {
+      "type": "models",
+      "key": "archive_lectern",
+      "bytes": 1054944,
+      "sha256": "411e943ca84adc7d6963cab3b6b626637c38a9c98ee0d2cd0219e46b31af69d6"
+    },
+    "models/bone-archivist.glb": {
+      "type": "models",
+      "key": "bone-archivist",
+      "bytes": 2058256,
+      "sha256": "4abe63c08fc9d70a1765e39b601cd7f47005e0beb1138ed4f0117233c0467ca2"
+    },
+    "models/bone-archivist-low.glb": {
+      "type": "models",
+      "key": "bone-archivist-low",
+      "bytes": 1049220,
+      "sha256": "71429f44ad2c47967318542330742f058d64d534047435fd646e74156a09d6df"
+    },
+    "models/bone-moth_rank1.glb": {
+      "type": "models",
+      "key": "bone-moth_rank1",
+      "bytes": 420080,
+      "sha256": "dc8f574f728e590157acc8e1ddbc6bc005fc7f072f5cd9475c20597a292bef45"
+    },
+    "models/bone-moth_rank3.glb": {
+      "type": "models",
+      "key": "bone-moth_rank3",
+      "bytes": 425660,
+      "sha256": "b5c51f4fd0a5e09b43b6b6d30535b8a16ec10a8b4c7d4d8681b2f66a8d771102"
+    },
+    "models/bone-moth_rank5.glb": {
+      "type": "models",
+      "key": "bone-moth_rank5",
+      "bytes": 431248,
+      "sha256": "26cc64a82a5881f8c26e647e6022e441a7fd5fbbc019635ccae3a9879f242fd6"
+    },
+    "models/bound-echo.glb": {
+      "type": "models",
+      "key": "bound-echo",
+      "bytes": 1996012,
+      "sha256": "e91a5a5852f8e0b22122cb31763fa68a8c94a74cdc493c6a4640942869d4e1ea"
+    },
+    "models/bound-echo-low.glb": {
+      "type": "models",
+      "key": "bound-echo-low",
+      "bytes": 992404,
+      "sha256": "43d55daefb48af8832f403dd287236d3718a472ff4052ec0434f6eda79028591"
+    },
+    "models/buried-bellkeeper.glb": {
+      "type": "models",
+      "key": "buried-bellkeeper",
+      "bytes": 2000228,
+      "sha256": "b44de434de364ee84249972b80d891ec95e10e622f3dadfdae966a5978ae9644"
+    },
+    "models/buried-bellkeeper-awakened.glb": {
+      "type": "models",
+      "key": "buried-bellkeeper-awakened",
+      "bytes": 3124760,
+      "sha256": "4b060b1aad4880f19c4f456888cca498bd8e86b6153a85234f3069b0552608ea"
+    },
+    "models/buried-bellkeeper-awakened-low.glb": {
+      "type": "models",
+      "key": "buried-bellkeeper-awakened-low",
+      "bytes": 1604172,
+      "sha256": "1236eea78019bb767c3b14e87f2af93095049bad06ceba5f934dd178a64f737a"
+    },
+    "models/buried-bellkeeper-low.glb": {
+      "type": "models",
+      "key": "buried-bellkeeper-low",
+      "bytes": 1006136,
+      "sha256": "70b45f20b6cfc633914b860337c1be540709eb11901187a16d9f22808498bd51"
+    },
+    "models/catacomb_ossuary_wall.glb": {
+      "type": "models",
+      "key": "catacomb_ossuary_wall",
+      "bytes": 986752,
+      "sha256": "603c169de70de374f9ce2fbcfc13332fc789f5f3e2c3537ed326475362c21572"
+    },
+    "models/catacomb_ritual_brazier.glb": {
+      "type": "models",
+      "key": "catacomb_ritual_brazier",
+      "bytes": 684504,
+      "sha256": "1e44d8bf4c6a0ba19a66fecf98c01d28aa5d69f326e0857ffe8ba75aa8dbc548"
+    },
+    "models/catacomb_sarcophagus.glb": {
+      "type": "models",
+      "key": "catacomb_sarcophagus",
+      "bytes": 1031184,
+      "sha256": "50598fde64a68a8a0583e6d5f7c61d520f92782fb6b3cf8a68849582a0d17982"
+    },
+    "models/choir-of-echoes.glb": {
+      "type": "models",
+      "key": "choir-of-echoes",
+      "bytes": 1844580,
+      "sha256": "11f8c4c972b0af6f704abd20a5084bc96b8c3d9000843e352c75bf3f0d9bf058"
+    },
+    "models/choir-of-echoes-low.glb": {
+      "type": "models",
+      "key": "choir-of-echoes-low",
+      "bytes": 949340,
+      "sha256": "5147ef62e20be66e01785f5591609b82748e9df96a6aea9ea031e2df09502e71"
+    },
+    "models/dawn-custodian.glb": {
+      "type": "models",
+      "key": "dawn-custodian",
+      "bytes": 2148660,
+      "sha256": "7c6e492ed30702a7a2166ae26946cb328d166ecc0c5ca888c6a3c9e004adadbb"
+    },
+    "models/dawn-custodian-low.glb": {
+      "type": "models",
+      "key": "dawn-custodian-low",
+      "bytes": 1080332,
+      "sha256": "33bc32542082c45f866e8134273cf5fad7628dc9df5a4ad0efa8d819109b180f"
+    },
+    "models/ember-warden.glb": {
+      "type": "models",
+      "key": "ember-warden",
+      "bytes": 2052172,
+      "sha256": "7b22ce1fa2482beecabcccfc2b90f22b2ca182f178b754b3b768ec7f44b0b17f"
+    },
+    "models/ember-warden-low.glb": {
+      "type": "models",
+      "key": "ember-warden-low",
+      "bytes": 1036988,
+      "sha256": "755b39af6f282a7ada59b0e657b394df76c7cf2f7fa7450e95089aefdd3773fb"
+    },
+    "models/gothic_floor_tile.glb": {
+      "type": "models",
+      "key": "gothic_floor_tile",
+      "bytes": 1036008,
+      "sha256": "5f9518cb4759992532c8ffb30d3b3036bb1b92c03be0e7f27e68035c57599a1e"
+    },
+    "models/gothic_fluted_pillar.glb": {
+      "type": "models",
+      "key": "gothic_fluted_pillar",
+      "bytes": 1225540,
+      "sha256": "3689740750b47b37309be35210078beb935dd62979847e12ffbd5f2335864f72"
+    },
+    "models/gothic_grand_stairs.glb": {
+      "type": "models",
+      "key": "gothic_grand_stairs",
+      "bytes": 981336,
+      "sha256": "60c23cdf8e20044531c4f60d5c526e54fcd1266011a05b0be24fd3f0721bdb7d"
+    },
+    "models/gothic_lantern_post.glb": {
+      "type": "models",
+      "key": "gothic_lantern_post",
+      "bytes": 949608,
+      "sha256": "4addcb256ef37a0743e03719a6cd7f13b678e9118228850196fc98bdef6c29d6"
+    },
+    "models/gothic_pointed_archway.glb": {
+      "type": "models",
+      "key": "gothic_pointed_archway",
+      "bytes": 1514244,
+      "sha256": "f54ec234facc7d832dc43489b8bbf58a762fd38214edd9664bb5760d5cfb94fb"
+    },
+    "models/gothic_ribbed_vault.glb": {
+      "type": "models",
+      "key": "gothic_ribbed_vault",
+      "bytes": 1052812,
+      "sha256": "888433714fb5b504f5cbadae7da5f3db05ec134d10fe715b80d42fa64ff5a8cc"
+    },
+    "models/gothic_wall_lancet.glb": {
+      "type": "models",
+      "key": "gothic_wall_lancet",
+      "bytes": 1438732,
+      "sha256": "0fc040b6fd4cb90e3119fbf66b1d06fdc926040b3705c7c4d02b756fce673382"
+    },
+    "models/grave-host.glb": {
+      "type": "models",
+      "key": "grave-host",
+      "bytes": 1735740,
+      "sha256": "85150aa225e629907368c04321e6cb41d7910b40b7ced00937a1d81cf2c8641e"
+    },
+    "models/grave-host-low.glb": {
+      "type": "models",
+      "key": "grave-host-low",
+      "bytes": 941280,
+      "sha256": "a889e9798a8e1a82a94d2059d98e969eb69210c804d1d35c2fe99ed287ac364e"
+    },
+    "models/grave-raven_rank1.glb": {
+      "type": "models",
+      "key": "grave-raven_rank1",
+      "bytes": 418800,
+      "sha256": "2240a7cf52f644ebd2d2647127e4c2c68a14cf406a1c9fd65112076f33648c62"
+    },
+    "models/grave-raven_rank3.glb": {
+      "type": "models",
+      "key": "grave-raven_rank3",
+      "bytes": 420040,
+      "sha256": "9fdf7174e38177dd2e9f68efa11784f3c8e235ff8d28e2c4387c1b96f7642d9d"
+    },
+    "models/grave-raven_rank5.glb": {
+      "type": "models",
+      "key": "grave-raven_rank5",
+      "bytes": 420040,
+      "sha256": "aecfafc71d38e57baeb87576e81d28c74426040a0228d1fdc2e3e647de2d303b"
+    },
+    "models/graveyard_headstone.glb": {
+      "type": "models",
+      "key": "graveyard_headstone",
+      "bytes": 751172,
+      "sha256": "9102fdf95fb1505ba398f22b45880919951d5504562531ea167c6644ebe85f32"
+    },
+    "models/graveyard_mausoleum.glb": {
+      "type": "models",
+      "key": "graveyard_mausoleum",
+      "bytes": 1212216,
+      "sha256": "ad0d0db8f66883f292cb728d542e8a14c959583f5d394bb7eb50ed357c48cdc8"
+    },
+    "models/hollow-initiate.glb": {
+      "type": "models",
+      "key": "hollow-initiate",
+      "bytes": 1961820,
+      "sha256": "60a0938196a893702da50f84571c7bb25ee111900a7ffefe23681c82b5d90d4f"
+    },
+    "models/hollow-initiate-low.glb": {
+      "type": "models",
+      "key": "hollow-initiate-low",
+      "bytes": 976168,
+      "sha256": "84deab1983f5964780ff03177c1c8dec6f6e012db5c311d793b7efea881763f7"
+    },
+    "models/hollowwood_gnarled_tree.glb": {
+      "type": "models",
+      "key": "hollowwood_gnarled_tree",
+      "bytes": 853448,
+      "sha256": "7a8b871b77b0d364bd00f8506400c0d7e67b9db4e7c46ecb084ac09bbcf0fea9"
+    },
+    "models/inkbound-revenant.glb": {
+      "type": "models",
+      "key": "inkbound-revenant",
+      "bytes": 1989844,
+      "sha256": "e357e50a27438d335c9723736eacc2feaf8936b964dbdd7553f20c194208a51d"
+    },
+    "models/inkbound-revenant-low.glb": {
+      "type": "models",
+      "key": "inkbound-revenant-low",
+      "bytes": 995420,
+      "sha256": "0c328e2d57da3ff248d26908d89463e417cc76202f593825c9467a3833858cdb"
+    },
+    "models/iron-colossus.glb": {
+      "type": "models",
+      "key": "iron-colossus",
+      "bytes": 1340068,
+      "sha256": "4bc5444a5824c861cd2f2f206aebaca541be57b2d3f8b9f61224aa237eddc1a7"
+    },
+    "models/iron-colossus-low.glb": {
+      "type": "models",
+      "key": "iron-colossus-low",
+      "bytes": 756984,
+      "sha256": "4cf2e2e630d26ce52de6a7816d66995cac2f73e1f46e856b752dd1e67c30b630"
+    },
+    "models/iron-pilgrim.glb": {
+      "type": "models",
+      "key": "iron-pilgrim",
+      "bytes": 2096276,
+      "sha256": "a70a978f6ae614b6d444d3427a0205a510eb37a39d11c60ebb5d8330d03a793c"
+    },
+    "models/iron-pilgrim-low.glb": {
+      "type": "models",
+      "key": "iron-pilgrim-low",
+      "bytes": 1087984,
+      "sha256": "2b1c285329b8f3d9c7be9a64cf2a3c2c1fe9372c81bf72e20d9dd1193a4023e6"
+    },
+    "models/keeper-of-the-threshold.glb": {
+      "type": "models",
+      "key": "keeper-of-the-threshold",
+      "bytes": 2004932,
+      "sha256": "27f40fa60a635ec288659075570fb036d41b5fcef6c95c937ac8ab54c6c6b268"
+    },
+    "models/keeper-of-the-threshold-low.glb": {
+      "type": "models",
+      "key": "keeper-of-the-threshold-low",
+      "bytes": 1008896,
+      "sha256": "4d52613c7e2f0d86396eee84e5e21370b3aef13c9412e8b4bb4d9a160aca384f"
+    },
+    "models/lantern-wisp_rank1.glb": {
+      "type": "models",
+      "key": "lantern-wisp_rank1",
+      "bytes": 510416,
+      "sha256": "5952802c76e98f16a7d382a2e5a42b62a22f70a00f2cf988dbc709f7e5c209ae"
+    },
+    "models/lantern-wisp_rank3.glb": {
+      "type": "models",
+      "key": "lantern-wisp_rank3",
+      "bytes": 522828,
+      "sha256": "f6fcf5a87561c847ae21bb03cdaf2abc29a26bdcd1cb2696bc93b86ca8fe1a46"
+    },
+    "models/lantern-wisp_rank5.glb": {
+      "type": "models",
+      "key": "lantern-wisp_rank5",
+      "bytes": 521792,
+      "sha256": "35577f59317aec52ef5f2d16526d290618c70c8a47c30991da1e6b631b40515e"
+    },
+    "models/mirror-sage.glb": {
+      "type": "models",
+      "key": "mirror-sage",
+      "bytes": 2092672,
+      "sha256": "82ccc4ef27933220a90235edff87cf3a3173e833c17ae98d9677821732a67c73"
+    },
+    "models/mirror-sage-low.glb": {
+      "type": "models",
+      "key": "mirror-sage-low",
+      "bytes": 1047048,
+      "sha256": "095b247daac0f6069ec5aa2e2272e84f24fe5b4d2febd734a62200edbc0fda4a"
+    },
+    "models/mirror-wraith.glb": {
+      "type": "models",
+      "key": "mirror-wraith",
+      "bytes": 1284924,
+      "sha256": "c95933aa528a3367829cee7f58713333e12a314ec6aaa7d8a5072f8f82e3f52a"
+    },
+    "models/mirror-wraith-low.glb": {
+      "type": "models",
+      "key": "mirror-wraith-low",
+      "bytes": 702512,
+      "sha256": "fa5fce64be754a5fea1a3e4f189f89b445dd9600e43cc99ec7d9b69d7e00bbd5"
+    },
+    "models/nameless-reliquary-guardian.glb": {
+      "type": "models",
+      "key": "nameless-reliquary-guardian",
+      "bytes": 2017632,
+      "sha256": "136df49aa661eaf884748c2c4cd79ca207eaefd223485ae7a744ad99f4a72cb7"
+    },
+    "models/nameless-reliquary-guardian-low.glb": {
+      "type": "models",
+      "key": "nameless-reliquary-guardian-low",
+      "bytes": 1009904,
+      "sha256": "f23da9e4dc1441655f085b788af99dc3a06bd7cafd9745023ceccde9b4ec5658"
+    },
+    "models/path_obelisk.glb": {
+      "type": "models",
+      "key": "path_obelisk",
+      "bytes": 747616,
+      "sha256": "ff45228adb637dd9b149367c24f37e3a342850e8b9850a101f59d91d39f7b1f8"
+    },
+    "models/returned-ash.glb": {
+      "type": "models",
+      "key": "returned-ash",
+      "bytes": 2669136,
+      "sha256": "812a0e88bdac6c11e6c6e5f9262eeb4349c1f6727e24b4143a77fe98bbbadeaf"
+    },
+    "models/returned-ash-low.glb": {
+      "type": "models",
+      "key": "returned-ash-low",
+      "bytes": 2141772,
+      "sha256": "7bc21a56013e0fb80cb57eb4ac7e8fedc56e8b21f6b9d448a182acc6d8fff1dc"
+    },
+    "models/returned-crimson.glb": {
+      "type": "models",
+      "key": "returned-crimson",
+      "bytes": 2691836,
+      "sha256": "56ce25f6565984688ff08bec2f8a562da2040fce5d689900dee3243f6b898c8d"
+    },
+    "models/returned-verdant.glb": {
+      "type": "models",
+      "key": "returned-verdant",
+      "bytes": 2680776,
+      "sha256": "cd39a16536885eeaa3c8cb763032d2be4a84b466400870dd5836e2f010883632"
+    },
+    "models/ritual_dais_archive.glb": {
+      "type": "models",
+      "key": "ritual_dais_archive",
+      "bytes": 1891268,
+      "sha256": "b671e9d806e718c29eddfa0f72d2abe1de39eb3b81dd78469be0293bf1944859"
+    },
+    "models/ritual_dais_floor.glb": {
+      "type": "models",
+      "key": "ritual_dais_floor",
+      "bytes": 1738788,
+      "sha256": "e8a251721c1722f174086d30f0982d60ced3d46da578baa9e00ce8d4dd42514a"
+    },
+    "models/ritual_dais_graveyard.glb": {
+      "type": "models",
+      "key": "ritual_dais_graveyard",
+      "bytes": 1899556,
+      "sha256": "95d73e5df14f16375019cd749761084d6c5faf038d89396b8a5a9b492500979e"
+    },
+    "models/ritual_dais_lantern.glb": {
+      "type": "models",
+      "key": "ritual_dais_lantern",
+      "bytes": 1936532,
+      "sha256": "b28cb3877d149b297873168130b19eff1367abea5c29f48af2727c4fb3ba5910"
+    },
+    "models/ritual_dais_ossuary.glb": {
+      "type": "models",
+      "key": "ritual_dais_ossuary",
+      "bytes": 1909140,
+      "sha256": "3f6c4bf40a1b9dd6640bd3ea87fd76be84fbc7523eab4ba97769f8306519019f"
+    },
+    "models/ruined_causeway_arch.glb": {
+      "type": "models",
+      "key": "ruined_causeway_arch",
+      "bytes": 524312,
+      "sha256": "f3a24be6f527d71f06f55067850e85ec7adc2028a66bd21cbba2501866715c04"
+    },
+    "models/silent-conductor.glb": {
+      "type": "models",
+      "key": "silent-conductor",
+      "bytes": 2061704,
+      "sha256": "494692b86ca4167a2fa04f5bcacf5931d30cfdda519d6f0df7cca348464bb76b"
+    },
+    "models/silent-conductor-low.glb": {
+      "type": "models",
+      "key": "silent-conductor-low",
+      "bytes": 1040928,
+      "sha256": "c9c92114aa2dea9e1cc515a396f92b27144649b350359480dab79508a4d2623a"
+    },
+    "models/storm-phoenix.glb": {
+      "type": "models",
+      "key": "storm-phoenix",
+      "bytes": 1694132,
+      "sha256": "c54b7e4af35bc3ae4c747f6351222b78bdad98a53cd08661d72348ff7a8f60c0"
+    },
+    "models/storm-phoenix-low.glb": {
+      "type": "models",
+      "key": "storm-phoenix-low",
+      "bytes": 820656,
+      "sha256": "937f986923697452b17a69aa5a4f3fae5ee6ae3fbad320eed475ca15154c4980"
+    },
+    "models/sun-crown.glb": {
+      "type": "models",
+      "key": "sun-crown",
+      "bytes": 1246216,
+      "sha256": "5f76c96ed706979d90c5a62947c5bf525d24ed6898b10dc0dfdd20926e844f3e"
+    },
+    "models/sun-crown-low.glb": {
+      "type": "models",
+      "key": "sun-crown-low",
+      "bytes": 729004,
+      "sha256": "25d1ee9ba236084f62cd4c1ab5ec02291cc9a567df0c855b47594b4869173da7"
+    },
+    "models/veiled-oracle.glb": {
+      "type": "models",
+      "key": "veiled-oracle",
+      "bytes": 2054092,
+      "sha256": "a633a0779a81fc4657a65736ca9d79294fdd4b5c43addf58282f1365d2a7f6b7"
+    },
+    "models/veiled-oracle-low.glb": {
+      "type": "models",
+      "key": "veiled-oracle-low",
+      "bytes": 1041328,
+      "sha256": "c7cda96ed4f981f9e2918a14766d42a65fb7382f9f841248a3e082133a41e66c"
+    },
+    "models/veiled-sentinel.glb": {
+      "type": "models",
+      "key": "veiled-sentinel",
+      "bytes": 2016376,
+      "sha256": "18d24ed6059b12e010a40655cecc9c4c542e48c7efd609666e40e79210ee1402"
+    },
+    "models/veiled-sentinel-low.glb": {
+      "type": "models",
+      "key": "veiled-sentinel-low",
+      "bytes": 1009084,
+      "sha256": "e15b552e12a06c39bcb5e8b4502dd9d238457c042581f39cb68064b80b1226fc"
+    },
+    "models/void-serpent.glb": {
+      "type": "models",
+      "key": "void-serpent",
+      "bytes": 1677380,
+      "sha256": "238f5ffd62603fde29ae5860d939967507dea708e3e598eed21ab2ef8b6165e4"
+    },
+    "models/void-serpent-low.glb": {
+      "type": "models",
+      "key": "void-serpent-low",
+      "bytes": 897028,
+      "sha256": "e35feb4323c96ba501c49cebdc9ab07d3657382f91b771bdbc9d738629950b51"
+    },
+    "audio/spells/spell_attack.wav": {
+      "type": "audio",
+      "key": "spells/spell_attack",
+      "bytes": 172844,
+      "sha256": "e9e64919e4cc2c51f41a0b4befd48aa5a0ad12bef2541cc752e8f15deda12010"
+    },
+    "audio/spells/spell_bless.wav": {
+      "type": "audio",
+      "key": "spells/spell_bless",
+      "bytes": 172844,
+      "sha256": "8ebb7baee1f3661973378eff235d79a8822ed69d0449ad7c89e71101d094257b"
+    },
+    "audio/spells/spell_curse.wav": {
+      "type": "audio",
+      "key": "spells/spell_curse",
+      "bytes": 172844,
+      "sha256": "48f7eff5549706858c6efc4b1672203ed388499cdfbfe96bc50ab8354248ac37"
+    },
+    "audio/spells/spell_drain.wav": {
+      "type": "audio",
+      "key": "spells/spell_drain",
+      "bytes": 172844,
+      "sha256": "1a8a7c22ba84bc95592b1427bc6e4bca7f52d20af9d66709e1abf24820e073ec"
+    },
+    "audio/spells/spell_heal.wav": {
+      "type": "audio",
+      "key": "spells/spell_heal",
+      "bytes": 172844,
+      "sha256": "9b3a6d4cc4dd3e9308c10ccee8367bb52704439019b5c54a906a7af33fc29e29"
+    },
+    "audio/spells/spell_ward.wav": {
+      "type": "audio",
+      "key": "spells/spell_ward",
+      "bytes": 172844,
+      "sha256": "cd2f061217a3bc0c5febb5f20a76f78cf18bfa3b4816d9bf81b737c4e57987dc"
+    },
+    "audio/summons/choir-of-echoes/creature.wav": {
+      "type": "audio",
+      "key": "summons/choir-of-echoes/creature",
+      "bytes": 211244,
+      "sha256": "39c2438e4159b37a2f0d50d591588229095775dcd3c6ae46e192bf361e678fc0"
+    },
+    "audio/summons/choir-of-echoes/impact.wav": {
+      "type": "audio",
+      "key": "summons/choir-of-echoes/impact",
+      "bytes": 163244,
+      "sha256": "92163be7469c7c3d27887702bb51da94791f0159cd131cc9679507febf322e27"
+    },
+    "audio/summons/choir-of-echoes/manifestation.wav": {
+      "type": "audio",
+      "key": "summons/choir-of-echoes/manifestation",
+      "bytes": 230444,
+      "sha256": "d7c3418efbc4cabf7fadf6a1c8cd41cf875533dc8fe3bcb4360611fa6737df43"
+    },
+    "audio/summons/choir-of-echoes/pre_cast.wav": {
+      "type": "audio",
+      "key": "summons/choir-of-echoes/pre_cast",
+      "bytes": 172844,
+      "sha256": "06e06eb7157ab120328f3477fda0d0d1ce56c48b3b8f12967dbcc6e8bf2e534d"
+    },
+    "audio/summons/choir-of-echoes/tail.wav": {
+      "type": "audio",
+      "key": "summons/choir-of-echoes/tail",
+      "bytes": 268844,
+      "sha256": "d8da79abe6958823da048e32620f611ccc2d515ae0b026e9790392b428f416e6"
+    },
+    "audio/summons/grave-host/creature.wav": {
+      "type": "audio",
+      "key": "summons/grave-host/creature",
+      "bytes": 211244,
+      "sha256": "9ce963569377daf2e6049bcf35fdb6eb10c976b524ab6cb5ab5952771b741e36"
+    },
+    "audio/summons/grave-host/impact.wav": {
+      "type": "audio",
+      "key": "summons/grave-host/impact",
+      "bytes": 163244,
+      "sha256": "b57e070f5ae37ea7cfd687d3fb3a7a26aeeb231132e5fde42984079e21aa5b24"
+    },
+    "audio/summons/grave-host/manifestation.wav": {
+      "type": "audio",
+      "key": "summons/grave-host/manifestation",
+      "bytes": 230444,
+      "sha256": "f2dec30bac3513429a71b686c4a159551d4b507986894bb2f42c92c43043a4da"
+    },
+    "audio/summons/grave-host/pre_cast.wav": {
+      "type": "audio",
+      "key": "summons/grave-host/pre_cast",
+      "bytes": 172844,
+      "sha256": "ea97166a63e0444af911e4bc8e668a175befbe6b8836e8c8b87bcd4ca01f4cbc"
+    },
+    "audio/summons/grave-host/tail.wav": {
+      "type": "audio",
+      "key": "summons/grave-host/tail",
+      "bytes": 268844,
+      "sha256": "cead158949e46e5b0808756fe1e3e901395316751c6bc9aa4d13d528ec245399"
+    },
+    "audio/summons/iron-colossus/creature.wav": {
+      "type": "audio",
+      "key": "summons/iron-colossus/creature",
+      "bytes": 211244,
+      "sha256": "6db7522a3cee95cc7d93501b5e2214ae8188610b2d5ca2d04393e4a10532cf2e"
+    },
+    "audio/summons/iron-colossus/impact.wav": {
+      "type": "audio",
+      "key": "summons/iron-colossus/impact",
+      "bytes": 163244,
+      "sha256": "b9ba80cc9acdd4cdaa51cb2abe540ca5bcefb04fcca22a56eb97bb27e884f9fd"
+    },
+    "audio/summons/iron-colossus/manifestation.wav": {
+      "type": "audio",
+      "key": "summons/iron-colossus/manifestation",
+      "bytes": 230444,
+      "sha256": "c5a446b0f95f3b447b428b909d4e901bc2f3a9a8f1bff78f4c0c2915565bb985"
+    },
+    "audio/summons/iron-colossus/pre_cast.wav": {
+      "type": "audio",
+      "key": "summons/iron-colossus/pre_cast",
+      "bytes": 172844,
+      "sha256": "a6146ed4383942455c39400e4c8c02cf38f9012b7373cf9eec71b988c5674971"
+    },
+    "audio/summons/iron-colossus/tail.wav": {
+      "type": "audio",
+      "key": "summons/iron-colossus/tail",
+      "bytes": 268844,
+      "sha256": "a25791761e00c5614f743898215d41829da2cb62ebe08ebae752bd9098d6739f"
+    },
+    "audio/summons/mirror-wraith/creature.wav": {
+      "type": "audio",
+      "key": "summons/mirror-wraith/creature",
+      "bytes": 211244,
+      "sha256": "e38573d427d036e35a85c2a433ea108580f17a4998a899560468095ec8049afd"
+    },
+    "audio/summons/mirror-wraith/impact.wav": {
+      "type": "audio",
+      "key": "summons/mirror-wraith/impact",
+      "bytes": 163244,
+      "sha256": "ea6ec92ef5b6cdaca8d44cc725640786d07a4f66e6b26669f7752082435d7ab0"
+    },
+    "audio/summons/mirror-wraith/manifestation.wav": {
+      "type": "audio",
+      "key": "summons/mirror-wraith/manifestation",
+      "bytes": 230444,
+      "sha256": "2638fdb0c132455a6bf01ffb52a8258db47d254eae63f7b28536828d2872664a"
+    },
+    "audio/summons/mirror-wraith/pre_cast.wav": {
+      "type": "audio",
+      "key": "summons/mirror-wraith/pre_cast",
+      "bytes": 172844,
+      "sha256": "8e476b9328e5ac6bd5f9ee47be7361f57183eb3669f9db05bf1b509509c199d9"
+    },
+    "audio/summons/mirror-wraith/tail.wav": {
+      "type": "audio",
+      "key": "summons/mirror-wraith/tail",
+      "bytes": 268844,
+      "sha256": "87ad109a492ffc40433922a2b21ff111fad1f57ebc5d78184204e84388ca57bc"
+    },
+    "audio/summons/storm-phoenix/creature.wav": {
+      "type": "audio",
+      "key": "summons/storm-phoenix/creature",
+      "bytes": 211244,
+      "sha256": "71658f9672ec9ca534c40e2330e41b2533e31839c01eb78873fd7d0a6ffca75b"
+    },
+    "audio/summons/storm-phoenix/impact.wav": {
+      "type": "audio",
+      "key": "summons/storm-phoenix/impact",
+      "bytes": 163244,
+      "sha256": "bafcbd6eaa879ea270a1733f20b6cb4d27954ba96e1d447c2d67d13d14cfb193"
+    },
+    "audio/summons/storm-phoenix/manifestation.wav": {
+      "type": "audio",
+      "key": "summons/storm-phoenix/manifestation",
+      "bytes": 230444,
+      "sha256": "8f19ef72abf0e26e0e4073968b2c9048ea771115dd0a68c59f590579c1f076b3"
+    },
+    "audio/summons/storm-phoenix/pre_cast.wav": {
+      "type": "audio",
+      "key": "summons/storm-phoenix/pre_cast",
+      "bytes": 172844,
+      "sha256": "b7fa1a2c1b6c77024553ca9a544f002e4fe31759fc087cc8e42ad7f364e34cc7"
+    },
+    "audio/summons/storm-phoenix/tail.wav": {
+      "type": "audio",
+      "key": "summons/storm-phoenix/tail",
+      "bytes": 268844,
+      "sha256": "ec45bba42b4522c49c4cb9cdfffda63492fd848bce67c39221971bea350b017c"
+    },
+    "audio/summons/sun-crown/creature.wav": {
+      "type": "audio",
+      "key": "summons/sun-crown/creature",
+      "bytes": 211244,
+      "sha256": "47e2145f7e4b0e16497fd8c34246777b9ebc133cbfcf022cddad8a793b5af504"
+    },
+    "audio/summons/sun-crown/impact.wav": {
+      "type": "audio",
+      "key": "summons/sun-crown/impact",
+      "bytes": 163244,
+      "sha256": "ba64051017987346b037222a5adc34118a5b6692ac4e6e18e03511893cabbfd8"
+    },
+    "audio/summons/sun-crown/manifestation.wav": {
+      "type": "audio",
+      "key": "summons/sun-crown/manifestation",
+      "bytes": 230444,
+      "sha256": "0ce00de7027896fd8a94f61c885691459bb076b20041928171b5b5226a68e622"
+    },
+    "audio/summons/sun-crown/pre_cast.wav": {
+      "type": "audio",
+      "key": "summons/sun-crown/pre_cast",
+      "bytes": 172844,
+      "sha256": "c610f666e81531310635b9cabfbefcc7010e91190219d871f112f18d2f2a9c3a"
+    },
+    "audio/summons/sun-crown/tail.wav": {
+      "type": "audio",
+      "key": "summons/sun-crown/tail",
+      "bytes": 268844,
+      "sha256": "103edbac68535004120c0fab077af39b67c84828eebcbbfa6b2726e3be2b1c85"
+    },
+    "audio/summons/void-serpent/creature.wav": {
+      "type": "audio",
+      "key": "summons/void-serpent/creature",
+      "bytes": 211244,
+      "sha256": "aaffca24c52314eaf51252db52dd9de2d4cce8da15683bf66ca7ec73ef7619f6"
+    },
+    "audio/summons/void-serpent/impact.wav": {
+      "type": "audio",
+      "key": "summons/void-serpent/impact",
+      "bytes": 163244,
+      "sha256": "c8fb69ffb4303912c4bfca1e16688a8fece0c379b1ab7c930d41cdc7b9b1c3f0"
+    },
+    "audio/summons/void-serpent/manifestation.wav": {
+      "type": "audio",
+      "key": "summons/void-serpent/manifestation",
+      "bytes": 230444,
+      "sha256": "c03319b9b9c602cf5a432b9997e7c8fa833cbdc5ed5c83e2cb38f47eaa55a449"
+    },
+    "audio/summons/void-serpent/pre_cast.wav": {
+      "type": "audio",
+      "key": "summons/void-serpent/pre_cast",
+      "bytes": 172844,
+      "sha256": "09e97a881c026ef1fedf89122fec5d8235863ddc03ee3553660fa32b8c36fe7e"
+    },
+    "audio/summons/void-serpent/tail.wav": {
+      "type": "audio",
+      "key": "summons/void-serpent/tail",
+      "bytes": 268844,
+      "sha256": "3b4c39317d9d270d998517c0c0ee967e45b46b2823756cd004bcf51fbadd9d67"
+    }
+  },
+  "parts": [
+    {
+      "name": "SkellOnline_R71_Assets_01.zip",
+      "sha256": "23c331409b1b5f3f685a1a80a6256b34b21e30f8d41a659cedf53965b9954a07",
+      "members": [
+        "models/archive_astrolabe_desk.glb",
+        "models/archive_bookshelf.glb",
+        "models/archive_lectern.glb",
+        "models/bone-archivist.glb",
+        "models/bone-archivist-low.glb",
+        "models/bone-moth_rank1.glb",
+        "models/bone-moth_rank3.glb",
+        "models/bone-moth_rank5.glb",
+        "models/bound-echo.glb",
+        "models/bound-echo-low.glb",
+        "models/buried-bellkeeper.glb",
+        "models/buried-bellkeeper-awakened.glb",
+        "models/buried-bellkeeper-awakened-low.glb",
+        "models/buried-bellkeeper-low.glb",
+        "models/catacomb_ossuary_wall.glb",
+        "models/catacomb_ritual_brazier.glb",
+        "models/catacomb_sarcophagus.glb",
+        "models/choir-of-echoes.glb",
+        "models/choir-of-echoes-low.glb",
+        "models/dawn-custodian.glb",
+        "models/dawn-custodian-low.glb",
+        "models/ember-warden.glb",
+        "models/ember-warden-low.glb",
+        "models/gothic_floor_tile.glb",
+        "models/gothic_fluted_pillar.glb",
+        "models/gothic_grand_stairs.glb",
+        "models/gothic_lantern_post.glb",
+        "models/gothic_pointed_archway.glb",
+        "models/gothic_ribbed_vault.glb",
+        "models/gothic_wall_lancet.glb",
+        "models/grave-host.glb"
+      ]
+    },
+    {
+      "name": "SkellOnline_R71_Assets_02.zip",
+      "sha256": "bb8470916e0ded0d9c5494efe543379a0128ac72bf84bec0434831ccf8d2f96a",
+      "members": [
+        "models/grave-host-low.glb",
+        "models/grave-raven_rank1.glb",
+        "models/grave-raven_rank3.glb",
+        "models/grave-raven_rank5.glb",
+        "models/graveyard_headstone.glb",
+        "models/graveyard_mausoleum.glb",
+        "models/hollow-initiate.glb",
+        "models/hollow-initiate-low.glb",
+        "models/hollowwood_gnarled_tree.glb",
+        "models/inkbound-revenant.glb",
+        "models/inkbound-revenant-low.glb",
+        "models/iron-colossus.glb",
+        "models/iron-colossus-low.glb",
+        "models/iron-pilgrim.glb",
+        "models/iron-pilgrim-low.glb",
+        "models/keeper-of-the-threshold.glb",
+        "models/keeper-of-the-threshold-low.glb",
+        "models/lantern-wisp_rank1.glb",
+        "models/lantern-wisp_rank3.glb",
+        "models/lantern-wisp_rank5.glb",
+        "models/mirror-sage.glb",
+        "models/mirror-sage-low.glb",
+        "models/mirror-wraith.glb",
+        "models/mirror-wraith-low.glb",
+        "models/nameless-reliquary-guardian.glb",
+        "models/nameless-reliquary-guardian-low.glb",
+        "models/path_obelisk.glb",
+        "models/returned-ash.glb",
+        "models/returned-ash-low.glb",
+        "models/returned-crimson.glb",
+        "models/returned-verdant.glb"
+      ]
+    },
+    {
+      "name": "SkellOnline_R71_Assets_03.zip",
+      "sha256": "458a7ed48a5fd14a5db60d6376c28cd66f32e2aa680fccfc064c8cba7945631a",
+      "members": [
+        "models/ritual_dais_archive.glb",
+        "models/ritual_dais_floor.glb",
+        "models/ritual_dais_graveyard.glb",
+        "models/ritual_dais_lantern.glb",
+        "models/ritual_dais_ossuary.glb",
+        "models/ruined_causeway_arch.glb",
+        "models/silent-conductor.glb",
+        "models/silent-conductor-low.glb",
+        "models/storm-phoenix.glb",
+        "models/storm-phoenix-low.glb",
+        "models/sun-crown.glb",
+        "models/sun-crown-low.glb",
+        "models/veiled-oracle.glb",
+        "models/veiled-oracle-low.glb",
+        "models/veiled-sentinel.glb",
+        "models/veiled-sentinel-low.glb",
+        "models/void-serpent.glb",
+        "models/void-serpent-low.glb",
+        "audio/spells/spell_attack.wav",
+        "audio/spells/spell_bless.wav",
+        "audio/spells/spell_curse.wav",
+        "audio/spells/spell_drain.wav",
+        "audio/spells/spell_heal.wav",
+        "audio/spells/spell_ward.wav",
+        "audio/summons/choir-of-echoes/creature.wav",
+        "audio/summons/choir-of-echoes/impact.wav",
+        "audio/summons/choir-of-echoes/manifestation.wav",
+        "audio/summons/choir-of-echoes/pre_cast.wav",
+        "audio/summons/choir-of-echoes/tail.wav",
+        "audio/summons/grave-host/creature.wav",
+        "audio/summons/grave-host/impact.wav",
+        "audio/summons/grave-host/manifestation.wav",
+        "audio/summons/grave-host/pre_cast.wav",
+        "audio/summons/grave-host/tail.wav",
+        "audio/summons/iron-colossus/creature.wav",
+        "audio/summons/iron-colossus/impact.wav",
+        "audio/summons/iron-colossus/manifestation.wav",
+        "audio/summons/iron-colossus/pre_cast.wav",
+        "audio/summons/iron-colossus/tail.wav",
+        "audio/summons/mirror-wraith/creature.wav",
+        "audio/summons/mirror-wraith/impact.wav",
+        "audio/summons/mirror-wraith/manifestation.wav",
+        "audio/summons/mirror-wraith/pre_cast.wav",
+        "audio/summons/mirror-wraith/tail.wav",
+        "audio/summons/storm-phoenix/creature.wav",
+        "audio/summons/storm-phoenix/impact.wav",
+        "audio/summons/storm-phoenix/manifestation.wav",
+        "audio/summons/storm-phoenix/pre_cast.wav",
+        "audio/summons/storm-phoenix/tail.wav",
+        "audio/summons/sun-crown/creature.wav",
+        "audio/summons/sun-crown/impact.wav",
+        "audio/summons/sun-crown/manifestation.wav",
+        "audio/summons/sun-crown/pre_cast.wav",
+        "audio/summons/sun-crown/tail.wav",
+        "audio/summons/void-serpent/creature.wav",
+        "audio/summons/void-serpent/impact.wav",
+        "audio/summons/void-serpent/manifestation.wav",
+        "audio/summons/void-serpent/pre_cast.wav",
+        "audio/summons/void-serpent/tail.wav"
+      ]
+    }
+  ]
+}

@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'Source/**'
+      - 'native/unity/**'
       - 'tests/**'
       - 'tools/**'
       - 'scripts/**'
@@ -121,6 +122,7 @@ jobs:
       - run: node server/test_ritual_loadout.cjs
       - run: node server/test_twin_challenge.cjs
       - run: node server/test_ritual_http.cjs build/zone.wasm
+      - run: node native/unity/tools/test_native_contract.cjs . build/zone.wasm
       - run: node server/test_settlement.cjs build/zone.wasm
       - run: node server/test_social.cjs build/zone.wasm
       - run: node server/test_realm_four.cjs build/zone.wasm
