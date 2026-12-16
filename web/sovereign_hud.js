@@ -61,7 +61,7 @@
     b.disabled = !!disabled;
     b.setAttribute('aria-label', `${art.name}, ${art.cost} resonance, ${art.kind} ${art.power}`);
     b.onclick = () => onCast && onCast(id, art);
-    b.onmouseenter = () => onHover && onHover(id, art, spec);
+    b.onmouseenter = b.onfocus = () => onHover && onHover(id, art, spec);
 
     Object.assign(b.style, {
       display: 'grid', gap: '4px', width: '100%', minHeight: '174px',
@@ -114,7 +114,9 @@
       svgEl('rect', { x: 2.5, y: 2.5, width: 59, height: 59, rx: 4, fill: 'none', stroke: '#fae3a8', 'stroke-opacity': '.32', 'stroke-width': '.9' }),
       svgEl('polygon',{points:'32,3 57,22 57,52 32,61 7,52 7,22',fill:'none',stroke:'#a89a7c','stroke-opacity':'.42','stroke-width':'.8'}),
       svgEl('circle', { cx: 32, cy: 32, r: 27, fill: 'none', stroke: 'currentColor', 'stroke-opacity': '.55', 'stroke-width': '.9', 'stroke-dasharray': '3 2' }),
-      svgEl('circle', { cx: 32, cy: 32, r: 21.5, fill: 'none', stroke: '#fff0c2', 'stroke-opacity': '.32', 'stroke-width': '.65' })
+      svgEl('circle', { cx: 32, cy: 32, r: 21.5, fill: 'none', stroke: '#fff0c2', 'stroke-opacity': '.32', 'stroke-width': '.65' }),
+      svgEl('ellipse',{cx:32,cy:49,rx:20,ry:7,fill:'#080b08',opacity:'.55'}),
+      svgEl('circle',{cx:32,cy:32,r:19,fill:'none',stroke:spec.color,'stroke-opacity':'.22','stroke-width':'2.2'})
     );
     for (const [sx, sy] of [[8, 9], [56, 9], [8, 55], [56, 55]]) {
       svg.append(svgEl('circle', { cx: sx, cy: sy, r: 1.5, fill: '#fff0c2', opacity: '.78' }));
@@ -158,7 +160,16 @@
   function renderSovereignHud(mount, state) {
     mount.querySelector('.sg-hud')?.remove();
     const root = el('div', undefined, 'sg-hud');
-    root.dataset.hudVersion = 'r73-sovereign-live'; root.setAttribute('role','region'); root.setAttribute('aria-label','Live Sovereign arena');
+    root.dataset.hudVersion = 'r73-sovereign-live';
+    root.dataset.layout = 'r5-majestic';
+    root.dataset.choosing = String(state.canAct !== false);
+    const disclosure = (label, key, content) => {
+      const details = el('details', undefined, 'sg-r5-disclosure sg-hit');
+      const summary = el('summary', label);
+      details.open = !!state.ui?.[key];
+      summary.addEventListener('click', () => { if (state.ui) state.ui[key] = !details.open; });
+      details.append(summary, content); return details;
+    }; root.setAttribute('role','region'); root.setAttribute('aria-label','Live Sovereign arena');
 
     // 1. TOP ROW
     const top = el('div', undefined, 'sg-top');
@@ -186,7 +197,11 @@
     fxBtn.onclick = state.onView;
     swRow.append(atlasBtn, fxBtn);
     const aud = el('div', state.trackName || 'RITUAL COMBAT', 'sg-audio-pill');
-    realm.append(rSub, swRow, aud);
+    realm.append(rSub);
+    // The realm catalogue, view and non-combat navigation belong in one opt-in menu.
+    const menu = el('div', undefined, 'sg-r5-menu');
+    menu.append(swRow, aud);
+    realm.append(disclosure('Journal & options', 'menu', menu));
 
     // Top-Center: Cathedral Boss Plate + Turn Order Timeline
     const bossWrap = el('div', undefined, 'sg-boss-wrap');
@@ -227,7 +242,7 @@
     ]) {
       turnBar.append(el('span', item.label, 'sg-turn-chip ' + (item.kind || '')));
     }
-    bossWrap.append(bossPlate, turnBar);
+    bossWrap.append(bossPlate);
 
     // Top-Right: Tactical Enemy Inspector + Color-Coded Chronicle
     const right = el('div', undefined, 'sg-right');
@@ -239,7 +254,8 @@
       el('span', state.weakText || 'No weakness data', 'sg-weak-tag sg-weak-vuln'),
       el('span', state.resText || 'No resistance data', 'sg-weak-tag sg-weak-res')
     );
-    enemyBox.append(eHead, weakRow); if(state.enemyControl) enemyBox.append(state.enemyControl);
+    enemyBox.append(weakRow); if(state.enemyControl) enemyBox.append(state.enemyControl);
+    // The boss plate already identifies the selected enemy and exact HP.
 
     const chron = el('div', undefined, 'sg-frame sg-chronicle sg-hit');
     chron.append(el('div', 'COMBAT CHRONICLE', 'sg-chron-head'));
@@ -254,7 +270,9 @@
       row.append(dot, el('span', ev.text));
       chron.append(row);
     }
-    right.append(enemyBox, chron);
+    const detailBody = el('div', undefined, 'sg-r5-details');
+    detailBody.append(weakRow, turnBar, chron);
+    right.append(enemyBox, disclosure('Combat details', 'combat', detailBody));
     top.append(realm, bossWrap, right);
 
     // 2. MIDDLE ROW: Party Portraits + Active Blades/Wards Strip
@@ -262,6 +280,8 @@
     const partyCol = el('div', undefined, 'sg-party');
     const robeAccent = { verdant: '#34d399', crimson: '#fb7185', ash: '#94a3b8' };
     (state.players || []).forEach((p, pIdx) => {
+      // Self vitality and resonance already have dedicated globes. Retain self targeting via the selector.
+      if (state.selfId === p.id && !p.targeted) return;
       const acc = robeAccent[p.robe] || '#34d399';
       const card = el('div', undefined, 'sg-frame sg-ally sg-hit');
       const port = el('div', undefined, 'sg-portrait');
@@ -304,9 +324,11 @@
     const pair = el('div', undefined, 'sg-orb-pair');
     const hpGlobe = el('div', undefined, 'sg-globe sg-globe-hp');
     hpGlobe.style.setProperty('--fill-pct', `${Math.max(0, Math.min(100, Math.round((state.selfHp / Math.max(1,state.selfMaxHp)) * 100)))}%`);
+    hpGlobe.setAttribute('role','meter'); hpGlobe.setAttribute('aria-valuemin','0'); hpGlobe.setAttribute('aria-valuemax',String(Math.max(1,state.selfMaxHp))); hpGlobe.setAttribute('aria-valuenow',String(Math.max(0,Math.min(state.selfMaxHp,state.selfHp))));
     hpGlobe.setAttribute('aria-label', `Health ${state.selfHp} of ${state.selfMaxHp}`);hpGlobe.append(el('span', String(state.selfHp), 'sg-globe-val'), el('span', `/ ${state.selfMaxHp} HP`, 'sg-globe-lbl'));
     const resGlobe = el('div', undefined, 'sg-globe sg-globe-res');
     resGlobe.style.setProperty('--fill-pct', `${Math.max(0, Math.min(100, Math.round((state.resonance / 7) * 100)))}%`);
+    resGlobe.setAttribute('role','meter'); resGlobe.setAttribute('aria-valuemin','0'); resGlobe.setAttribute('aria-valuemax','7'); resGlobe.setAttribute('aria-valuenow',String(Math.max(0,Math.min(7,state.resonance))));
     resGlobe.setAttribute('aria-label', `Resonance ${state.resonance} of 7`);resGlobe.append(el('span', String(state.resonance), 'sg-globe-val'), el('span', '/ 7 RES', 'sg-globe-lbl'));
     pair.append(hpGlobe, resGlobe);
 
@@ -350,9 +372,11 @@
     handRow.append(deckPile, fan, discPile);
     const kbd = el('div', '[1–4] Cast · [P] Pass · [G] Grimoire · [M] Atlas', 'sg-kbd-legend');
     handStage.append(tBar, handRow, kbd);
+    const wait = el('div', state.status || 'Waiting for the next round', 'sg-r5-wait');
+    handStage.append(wait);
 
     const actions = el('div', undefined, 'sg-frame sg-actions sg-hit');
-    for(const [label,cls,fn,disabled] of [['PASS TURN [P]','sg-btn-pass',state.onPass,!state.canAct],['GRIMOIRE [G]','',state.onBook,false],['FLEE','sg-btn-flee',state.onLeave,state.busy],['CLASSIC','',state.onClassic,false],['CLOSE','',state.onClose,false]]){const b=el('button',label,'sg-btn '+cls);b.type='button';b.disabled=!!disabled;b.onclick=fn;actions.append(b);}
+    for(const [label,cls,fn,disabled] of [['PASS TURN [P]','sg-btn-pass',state.onPass,!state.canAct],['GRIMOIRE [G]','',state.onBook,false],['FLEE','sg-btn-flee',state.onLeave,state.busy],['CLASSIC','',state.onClassic,false],['CLOSE','',state.onClose,false]]){const b=el('button',label,'sg-btn '+cls);b.type='button';b.disabled=!!disabled;b.onclick=fn; if(cls==='sg-btn-pass') actions.append(b); else menu.append(b);}
 
     bottom.append(orbs, handStage, actions);
     root.append(top, mid, bottom);

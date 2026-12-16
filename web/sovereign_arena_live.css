@@ -60,3 +60,87 @@
 .sg-tab,.sg-book-close,.sg-deck-meter,.sg-deck-pill{border-radius:2px!important;background:#101610!important;color:#d4dec7!important;border-color:#73846a!important;box-shadow:none!important}.sg-tab.active{background:#33432c!important;border-color:#a8ba94!important}
 @media(max-width:780px){.sg-hud .sg-relic-card{min-height:104px!important;padding:4px!important;gap:3px!important}.sg-hud .sg-relic-card>strong{font-size:10px!important}.sg-hud .sg-globe-val{font-size:13px}.sg-hud .sg-globe-lbl{font-size:7px}.sg-hud .sg-orb-pair{gap:6px}.sg-hud .sg-slot:hover{transform:none!important}}
 @media(prefers-reduced-motion:reduce){.sg-hud .sg-slot,.sg-hud .sg-boss-fill{transition:none!important;animation:none!important}}
+
+/* R5: scene-first sovereign presentation. Scoped to the existing live client. */
+.sg-arena-panel .sg-hud[data-layout="r5-majestic"]{padding:clamp(8px,1.3vw,22px);background:linear-gradient(180deg,#03070585,transparent 22%,transparent 68%,#030705ac);gap:8px}
+.sg-hud[data-layout="r5-majestic"] :is(.sg-realm-card,.sg-boss-plate,.sg-enemy-box,.sg-orbs,.sg-ally,.sg-tactical-bar,.sg-actions,.sg-pile){background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;border-radius:0!important}
+.sg-hud[data-layout="r5-majestic"] :is(.sg-realm-card,.sg-boss-plate,.sg-enemy-box,.sg-orbs,.sg-ally,.sg-tactical-bar,.sg-actions,.sg-pile)::before,.sg-hud[data-layout="r5-majestic"] :is(.sg-realm-card,.sg-boss-plate,.sg-enemy-box,.sg-orbs,.sg-ally,.sg-tactical-bar,.sg-actions,.sg-pile)::after{display:none}
+.sg-hud[data-layout="r5-majestic"] .sg-top{grid-template-columns:minmax(0,1fr) minmax(240px,420px) minmax(0,1fr);align-items:start;gap:16px}
+.sg-hud[data-layout="r5-majestic"] .sg-realm-title,.sg-hud[data-layout="r5-majestic"] .sg-boss-name{text-shadow:0 2px 6px #000,0 1px 2px #000;-webkit-text-fill-color:#eee2c6}
+.sg-hud[data-layout="r5-majestic"] .sg-boss-top{justify-content:center;flex-wrap:wrap}
+.sg-hud[data-layout="r5-majestic"] .sg-boss-ribbons:empty,.sg-hud[data-layout="r5-majestic"] .sg-buff-strip:empty,.sg-hud[data-layout="r5-majestic"] .sg-party:has(> .sg-buff-strip:empty:only-child){display:none}
+.sg-hud[data-layout="r5-majestic"] .sg-boss-bar{height:10px;border-radius:999px;box-shadow:0 2px 8px #000,inset 0 2px 5px #000}
+.sg-hud[data-layout="r5-majestic"] .sg-boss-foot{color:#e9e1cf;text-shadow:0 2px 4px #000;flex-wrap:wrap;justify-content:center;text-align:center}
+.sg-hud[data-layout="r5-majestic"] .sg-realm-card{padding:0;max-width:280px;gap:4px}
+.sg-hud[data-layout="r5-majestic"] .sg-realm-sub{color:#e1dfd0;text-shadow:0 2px 4px #000}
+.sg-hud[data-layout="r5-majestic"] .sg-right{justify-self:end;max-width:250px;width:100%;gap:3px}
+.sg-hud[data-layout="r5-majestic"] .sg-enemy-box{padding:0}
+.sg-hud[data-layout="r5-majestic"] .sg-r5-disclosure{position:relative;min-width:0;font-size:11px;color:#e8dfc8}
+.sg-hud[data-layout="r5-majestic"] .sg-r5-disclosure summary{cursor:pointer;width:fit-content;max-width:100%;padding:8px 12px;border:1px solid #9b9274;border-radius:999px;background:#10160fe8;box-shadow:0 2px 8px #0008}
+.sg-hud[data-layout="r5-majestic"] .sg-r5-disclosure[open]{z-index:45}
+.sg-hud[data-layout="r5-majestic"] :is(.sg-r5-menu,.sg-r5-details){position:absolute;top:100%;left:0;width:min(260px,85vw);max-height:45dvh;overflow:auto;overscroll-behavior:contain;display:grid;gap:8px;padding:12px;background:linear-gradient(140deg,#26291f,#090e0b 75%);border:1px solid #948b6e;border-radius:12px;box-shadow:0 10px 28px #000c}
+.sg-hud[data-layout="r5-majestic"] .sg-r5-details{left:auto;right:0}
+.sg-hud[data-layout="r5-majestic"] .sg-r5-details .sg-turn-bar,.sg-hud[data-layout="r5-majestic"] .sg-r5-details .sg-chronicle{display:flex;flex-wrap:wrap;white-space:normal}
+.sg-hud[data-layout="r5-majestic"] .sg-r5-details .sg-chronicle{flex-direction:column;align-items:start}
+.sg-hud[data-layout="r5-majestic"] .sg-r5-details .sg-chron-row{white-space:normal;overflow-wrap:anywhere}
+.sg-hud[data-layout="r5-majestic"] .sg-r5-menu .sg-realm-btn{display:block}
+.sg-hud[data-layout="r5-majestic"] .sg-party{width:min(218px,25vw);gap:3px;overflow:visible}
+.sg-hud[data-layout="r5-majestic"] .sg-ally{padding:5px 6px;gap:6px;text-shadow:0 2px 4px #000}
+.sg-hud[data-layout="r5-majestic"] .sg-ally-stats{color:#e1e1d7;white-space:normal}
+.sg-hud[data-layout="r5-majestic"] .sg-ally-name{overflow:hidden;text-overflow:ellipsis}
+.sg-hud[data-layout="r5-majestic"] .sg-bottom{grid-template-columns:minmax(146px,188px) minmax(0,1fr) minmax(90px,128px);gap:10px}
+.sg-hud[data-layout="r5-majestic"] .sg-orbs{align-items:flex-start;padding:0;gap:9px}
+.sg-hud[data-layout="r5-majestic"] .sg-orb-pair{gap:0;align-items:flex-end}
+.sg-hud[data-layout="r5-majestic"] .sg-globe{border:4px double #c0ad81!important;box-shadow:0 0 0 2px #342c1d,0 6px 16px #000,inset 0 0 15px #000!important;background:radial-gradient(circle at 34% 22%,#3e3934,#0b0d0b 65%)!important}
+.sg-hud[data-layout="r5-majestic"] .sg-globe-hp{width:106px;height:106px;z-index:1}
+.sg-hud[data-layout="r5-majestic"] .sg-globe-res{width:73px;height:73px;margin-left:-6px}
+.sg-hud[data-layout="r5-majestic"] .sg-globe-hp::before{background:radial-gradient(ellipse at 32% 5%,#f28267,#a42b30 40%,#3c0b14 90%)!important}
+.sg-hud[data-layout="r5-majestic"] .sg-globe-res::before{background:radial-gradient(ellipse at 32% 5%,#c7e5a7,#42754c 42%,#102b22 90%)!important}
+.sg-hud[data-layout="r5-majestic"] .sg-globe::after{opacity:.65;height:22%;top:9%;left:18%;right:32%}
+.sg-hud[data-layout="r5-majestic"] .sg-globe-hp .sg-globe-val{font-size:25px}
+.sg-hud[data-layout="r5-majestic"] .sg-globe-res .sg-globe-val{font-size:19px}
+.sg-hud[data-layout="r5-majestic"] .sg-orb-meta{color:#e3dfcc;text-shadow:0 2px 5px #000}
+.sg-hud[data-layout="r5-majestic"] .sg-pips{padding-left:8px;gap:5px}
+.sg-hud[data-layout="r5-majestic"] .sg-pip{border-radius:50%;transform:none}
+.sg-hud[data-layout="r5-majestic"] .sg-tactical-bar{padding:3px 6px;margin:0!important;color:#eee5d2;text-shadow:0 2px 5px #000;justify-content:center}
+.sg-hud[data-layout="r5-majestic"] .sg-pile{display:none}
+.sg-hud[data-layout="r5-majestic"] .sg-fan{padding-top:12px;gap:8px;max-width:100%}
+.sg-hud[data-layout="r5-majestic"] .sg-fan .sg-slot{flex:0 1 142px;min-width:0}
+.sg-hud[data-layout="r5-majestic"] .sg-relic-card{border-radius:16px 16px 7px 7px!important;min-height:164px!important;grid-template-rows:auto 1fr auto auto}
+.sg-hud[data-layout="r5-majestic"] .sg-relic-card>svg{border-radius:48% 48% 6px 6px!important;height:clamp(55px,10vh,96px)!important}
+.sg-hud[data-layout="r5-majestic"] .sg-relic-card>strong{white-space:normal!important;overflow-wrap:anywhere;line-height:1.15}
+.sg-hud[data-layout="r5-majestic"] .sg-relic-card>div{flex-wrap:wrap}
+.sg-hud[data-layout="r5-majestic"] .sg-key{border-radius:50%;left:6px}
+.sg-hud[data-layout="r5-majestic"] .sg-kbd-legend{font-size:10px;color:#e0ddce;text-shadow:0 2px 4px #000}
+.sg-hud[data-layout="r5-majestic"] .sg-actions{display:flex;align-items:center;justify-content:center;padding:0}
+.sg-hud[data-layout="r5-majestic"] .sg-btn-pass{width:100%;border-radius:999px!important;background:linear-gradient(#54452b,#19180f)!important;min-height:42px}
+.sg-hud[data-layout="r5-majestic"] .sg-r5-wait{display:none;text-align:center;font:18px Georgia,serif;color:#f4e9cf;text-shadow:0 2px 8px #000}
+.sg-hud[data-layout="r5-majestic"][data-choosing="false"] :is(.sg-hand-row,.sg-tactical-bar,.sg-kbd-legend,.sg-actions,.sg-enemy-box){display:none}
+.sg-hud[data-layout="r5-majestic"][data-choosing="false"] .sg-r5-wait{display:block}
+@media(max-width:780px){
+ .sg-arena-panel .sg-hud[data-layout="r5-majestic"]{grid-template-rows:auto minmax(48px,1fr) auto!important;overflow-y:auto}
+ .sg-hud[data-layout="r5-majestic"] .sg-top{grid-template-columns:1fr 1fr;gap:6px}
+ .sg-hud[data-layout="r5-majestic"] .sg-realm-card{grid-column:1;display:flex;flex-direction:column;align-items:start}
+ .sg-hud[data-layout="r5-majestic"] .sg-right{grid-column:2;grid-row:1;display:flex;max-width:100%}
+ .sg-hud[data-layout="r5-majestic"] .sg-boss-wrap{grid-row:2;grid-column:1/-1}
+ .sg-hud[data-layout="r5-majestic"] .sg-boss-plate{padding:0 4px}
+ .sg-hud[data-layout="r5-majestic"] .sg-party{width:min(190px,52vw);max-height:24dvh;overflow:auto}
+ .sg-hud[data-layout="r5-majestic"] .sg-bottom{grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:end}
+ .sg-hud[data-layout="r5-majestic"] .sg-orbs{grid-row:1;grid-column:1;flex-direction:row;align-items:end;justify-content:start;gap:8px}
+ .sg-hud[data-layout="r5-majestic"] .sg-globe-hp{width:70px;height:70px}
+ .sg-hud[data-layout="r5-majestic"] .sg-globe-res{width:50px;height:50px}
+ .sg-hud[data-layout="r5-majestic"] .sg-globe-hp .sg-globe-val{font-size:19px}
+ .sg-hud[data-layout="r5-majestic"] .sg-globe-res .sg-globe-val{font-size:14px}
+ .sg-hud[data-layout="r5-majestic"] .sg-pips{display:none}
+ .sg-hud[data-layout="r5-majestic"] .sg-hand-stage{grid-row:2;grid-column:1/-1}
+ .sg-hud[data-layout="r5-majestic"] .sg-actions{grid-row:1;grid-column:2;width:auto;min-width:84px}
+ .sg-hud[data-layout="r5-majestic"] .sg-fan{justify-content:flex-start;overflow-x:auto;padding-top:10px!important;gap:6px!important}
+ .sg-hud[data-layout="r5-majestic"] .sg-fan .sg-slot{flex:0 0 max(93px,calc((100% - 18px)/4));min-width:0}
+ .sg-hud[data-layout="r5-majestic"] .sg-relic-card{min-height:120px!important;padding:5px!important}
+ .sg-hud[data-layout="r5-majestic"] .sg-relic-card>svg{height:48px!important}
+ .sg-hud[data-layout="r5-majestic"] .sg-tactical-bar>span{display:block;font-size:10px}
+ .sg-hud[data-layout="r5-majestic"] .sg-tactical-key{display:none!important}
+ .sg-hud[data-layout="r5-majestic"] .sg-r5-details .sg-weak-row{display:flex}
+ .sg-hud[data-layout="r5-majestic"] .sg-r5-menu .sg-audio-pill{display:flex}
+}
+@media(max-height:520px) and (min-width:781px){.sg-hud[data-layout="r5-majestic"] .sg-globe-hp{width:78px;height:78px}.sg-hud[data-layout="r5-majestic"] .sg-globe-res{width:56px;height:56px}.sg-hud[data-layout="r5-majestic"] .sg-relic-card{min-height:122px!important}.sg-hud[data-layout="r5-majestic"] .sg-fan{padding-top:5px}.sg-hud[data-layout="r5-majestic"] .sg-party{max-height:25dvh;overflow:auto}}

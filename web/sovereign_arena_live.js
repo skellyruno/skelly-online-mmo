@@ -18,7 +18,7 @@
   const pass=()=>{if(d.canAct)opts.onCast({art:'pass',room:d.r.id,round:d.r.round,target:-1});};
   const onCloseOverlay=()=>opts.onOverlay(null);
   const open=kind=>opts.onOverlay(kind);
-  const hud=g.SkellSovereignHud.renderSovereignHud(overlay,{...m,notice:opts.notice||d.status,spellSigilFn:opts.spellSigilFn,spellIllustrationFn:opts.spellIllustrationFn,enemyControl:select(d.foes,d.enemy,'Enemy art target',id=>choose('enemy',id),!d.canAct),friendlyControl:select(d.allies,d.friendly,'Friendly art target',id=>choose('friendly',id),!d.canAct),onFriendly:d.canAct?id=>choose('friendly',id):null,onCast:cast,onPass:pass,onBook:()=>open('book'),onAtlas:()=>open('atlas'),onView:opts.onView,onLeave:opts.onLeave,onClassic:opts.onClassic,onClose:opts.onClose});
+  const hud=g.SkellSovereignHud.renderSovereignHud(overlay,{...m,selfId:self,ui:opts.selection.hudUI||(opts.selection.hudUI={}),notice:opts.notice||d.status,spellSigilFn:opts.spellSigilFn,spellIllustrationFn:opts.spellIllustrationFn,enemyControl:select(d.foes,d.enemy,'Enemy art target',id=>choose('enemy',id),!d.canAct),friendlyControl:select(d.allies,d.friendly,'Friendly art target',id=>choose('friendly',id),!d.canAct),onFriendly:d.canAct?id=>choose('friendly',id):null,onCast:cast,onPass:pass,onBook:()=>open('book'),onAtlas:()=>open('atlas'),onView:opts.onView,onLeave:opts.onLeave,onClassic:opts.onClassic,onClose:opts.onClose});
   if(opts.overlay==='book')book(overlay,v,{...opts,onClose:onCloseOverlay},true);
   if(opts.overlay==='atlas')g.SkellSovereignHud.openWorldAtlas(overlay,m.stage,null,m.catalog,onCloseOverlay);
   hud.inert=!!opts.overlay;
