@@ -1,0 +1,5 @@
+# R7 — asset-first renderer candidate
+Preserve R6 baseline 1b7e73c38acc3a2a980f2f2573f9437c1bbb1364, server, protocol, player progress and HUD. No new gameplay mechanics.
+Recovered private R81 scene and R71/R4 assets via Drive and Library. R4 and R81 archive manifests matched 30/30 and 20/20 files respectively. Never publish these private binaries.
+Actual R81 GLB parsed with R6 multi-node import; 124 meshes, 227 primitives, 170062 triangles, 378407 vertices. R7 merges static scene primitives by material (36 batches) with transformed positions, inverse-transpose normals, mirrored winding correction and original UVs. Index width chosen per batch. Existing single-mesh/skinned path preserved. Honor glTF emissive strength with bounded multiplier. Count reduction is not a GPU benchmark.
+R81 remains a separate opt-in scene candidate; do not replace authoritative world coordinates or collision. Actual browser WebGL and native engine qualification required. Recovery archives do not establish new sculpting or polished scene realism. Keep owner visual references private.

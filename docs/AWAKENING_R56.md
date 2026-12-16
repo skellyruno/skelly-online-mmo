@@ -1,0 +1,7 @@
+# R56 — Directed magical duels
+
+Baseline R55 `0047c5c0755949b012a4607a26d6dabf03b3a2fe`, CI 49506177817 success. Adaptive encounters keep the R55 server rules and six player/four active horde enemies limit. Legacy combat rules and saves unchanged.
+
+Camera now cuts to the actual caster, reveals the signature summon, frames the recipient at impact, and returns to the formation. Seven signature profiles, self-target support and bounded portrait framing. Tactical view toggle restores overview; reduced motion disables the new cuts. Existing 2.2 second event timing retained. Summons are withheld until reveal; focal glows replace angular particles during directed shots. New side bays and a cached rear wall (drawn only during interior shots) close open backdrop without obstructing formation. Spell audio no longer truncates after six actions, up to 24 non-pass/ non-support events. The audio change has not been independently listened to.
+
+Local: 226240 finite bounded camera cases, 42 campaign wins, 252 encounter configurations and 30 varied battles, six authenticated client horde with three waves, 13 existing native CTest binaries, offline package parse and prior R46/R47/R49 presentation tests pass. Real Mesa WebGL fixture captures, not an authenticated browser playthrough. Existing rigged models reused; no new animated character assets, native Unreal or hardware performance qualification.

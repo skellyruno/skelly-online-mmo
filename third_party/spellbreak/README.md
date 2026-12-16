@@ -1,0 +1,3 @@
+# Spellbreak source
+Pinned reference: https://github.com/cataclysmic-studios/spellbreak/blob/d3f5ff7e26e00b012741448a306d5234dc035d64/src/shared/classes/spring.ts
+The Skell Online owner states permission from upstream owners to reuse code. No public license file was present; this note records the asserted permission and attribution without inventing a license. The vector spring algorithm has been adapted to a bounded JS numeric integrator for ritual camera movement in web/world3d.js. The original source is retained for provenance.

@@ -1,0 +1,8 @@
+# R5 — Majestic Combat (development candidate)
+Base R4 81d6db211849ac26b1fff49928e389cda6170624. Continue existing draft PR; no server, protocol, player data, private assets or native-engine replacement.
+Wizard101 reference: player-guide health/mana globes and temporary spell hand; original Skelly red/emerald metal and bone aesthetic, no copied game assets.
+- Remove the permanently boxed live HUD treatment. Large red vitality globe, smaller emerald resonance globe, exact resource meter values; duplicate self party panel omitted except when marked. Enemy/friendly selection remains available while choosing.
+- Journal/options disclosure holds atlas, camera, grimoire, flee, classic, close and realm information; combat details disclosure retains curse/ward, readiness and event history. Both persist across live refresh using local selection UI state.
+- Keep critical boss intent, hazard warnings and ally target controls visible. Hide hand and pass while the authoritative model cannot act; restore when the next choice is available. Keep casting/target/leave callbacks unchanged.
+- More sculpted relic card frame, enlarged artwork and engraved original SVG additions; not professional painted illustrations.
+- Mobile/short-viewport CSS and reduced-motion inheritance. DOM contract regression added to existing CI. Actual browser capture, interaction and overlap qualification required; not a visual acceptance pass. R81 art integration, detailed anatomical meshes, statues, physically based reflections, cinematic summoning, illustrated atlas, Unity and physical GPU qualification remain open.

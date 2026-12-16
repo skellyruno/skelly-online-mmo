@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict'),{staticScenePrimitives,bakeStaticPrimitive,trs}=require('../web/asset_renderer.js'),{majesticRitualEnvelope}=require('../web/world3d.js');
+const primitive={attributes:{POSITION:0,NORMAL:1,TEXCOORD_0:2},indices:3};
+const doc={scene:0,scenes:[{nodes:[0]}],nodes:[{translation:[1,2,3],children:[1,2]},{mesh:0,scale:[2,3,4]},{mesh:0,translation:[5,0,0]}],meshes:[{primitives:[primitive]}],accessors:[{count:3},{count:3},{count:3},{count:3}]};
+const p=staticScenePrimitives({doc});assert.equal(p.length,2);assert.deepEqual(Array.from(p[0].m.slice(12,15)),[1,2,3]);assert.deepEqual(Array.from(p[1].m.slice(12,15)),[6,2,3]);
+let v=new Float32Array([0,0,0,1,0,0,0,1,0]),n=new Float32Array([0,0,1,0,0,1,0,0,1]),ix=new Uint16Array([0,1,2]);bakeStaticPrimitive(v,n,ix,p[0].m);assert.deepEqual(Array.from(v),[1,2,3,3,2,3,1,5,3]);assert.deepEqual(Array.from(n),[0,0,1,0,0,1,0,0,1]);
+bakeStaticPrimitive(v,n,ix,trs([0,0,0],[0,0,0,1],[-1,1,1]));assert.deepEqual(Array.from(ix),[0,2,1]);
+let nn=new Float32Array([Math.SQRT1_2,Math.SQRT1_2,0]);bakeStaticPrimitive(new Float32Array([0,0,0]),nn,new Uint16Array([0,0,0]),trs([0,0,0],[0,0,0,1],[2,1,1]));assert(Math.abs(nn[0]-1/Math.sqrt(5))<1e-6&&Math.abs(nn[1]-2/Math.sqrt(5))<1e-6);
+assert.throws(()=>staticScenePrimitives({doc:{...doc,skins:[{}]}}));assert.throws(()=>staticScenePrimitives({doc:{...doc,nodes:[{children:[0]}]}}));assert.throws(()=>staticScenePrimitives({doc:{...doc,accessors:[{count:1000001},...doc.accessors.slice(1)]}}));assert.throws(()=>bakeStaticPrimitive(v,n,ix,trs([0,0,0],[0,0,0,1],[0,1,1])));
+for(let i=0;i<=1000;i++){const e=majesticRitualEnvelope(i/1000);assert(Object.values(e).every(x=>Number.isFinite(x)&&x>=0&&x<=1));}assert.equal(majesticRitualEnvelope(0).seal,0);assert.equal(majesticRitualEnvelope(1).afterglow,0);assert(majesticRitualEnvelope(.45).crown>.9);
+console.log('R6: nested static mesh transforms, inverse-transpose normals, mirrored winding, graph and budget rejection, 1001 bounded cinematic envelopes.');

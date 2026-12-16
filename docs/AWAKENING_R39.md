@@ -1,0 +1,7 @@
+# R39 — Cinematic Awakening
+
+Visual-only milestone. Seven master silhouettes use individual cloth palettes, skeletal body details, crowns, masks, staffs and insignia. The hall has taller northern masonry, stained-glass-inspired windows, carved piers and illuminated sigils; the archive gains capped shelves and cold light; the crypt gains bone reliquaries on blocked cells. No collision or progression changes. Library and catacomb dialogue hints at the buried bells story.
+
+Seven distinct procedural summons (bone host, solar crown, jointed skeletal serpent, winged skeletal phoenix, armored colossus, wraith, three-member choir) have animated geometry and original silhouettes. A 2.2-second visual cue per resolved non-pass event includes rise, camera movement and projectile phase. Reduced-motion preference bypasses playback; no client-side combat decisions. Camera adapts to narrow aspect ratio. These are procedural meshes rather than professionally modeled or skinned assets. Visual-only animation time cannot alter authoritative outcomes.
+
+Browser capture gate uses the actual renderer, generated existing OBJ assets, actual region maps and controlled event snapshots; captures 3 districts, 7 summons, narrow ritual and software hall. Not an end-to-end gameplay session. Capture artifact requires actual inspection before visual sign-off. Native Unreal remains unavailable. No private art or lore committed.

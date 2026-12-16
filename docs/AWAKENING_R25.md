@@ -1,0 +1,20 @@
+# Awakening R25 — Shared World
+
+Baseline: R23 `662a719f9e144adbcb835622840ca75c37e98ece`; recovered the interrupted R24 client from the actual built HTML (no R24 repository commit). Retained the original C++ rules, WASM simulation, existing native source and legacy multiplayer databases.
+
+## Implemented
+- Optional same-origin graphical settlement client. The loopback-only server exposes `/play` only when an explicit trusted preview file is configured; no credentials in HTML, no CORS, no offline save ingestion. Authenticated settlement and social responses include `self`. Actual peer positions, party membership, signals, pledge/renounce controls, server-owned movement and inventory; offline mode remains separate. Graphical client supports the settlement, not networked action dungeon combat.
+- Shared regional waystone: accepted party required, both identities must speak to the Keeper and approach the Keeper, each pays two timber, two stone and one Echo shard from their own earned inventory. The debit and unique contribution are in the same SQLite transaction; no caller-supplied costs. Completion persists independently of party dissolution; both clients see the shared marker. Existing personal construction and checkpoints unchanged.
+- Server clock controls a bounded five-game-minute scene palette (ambient vertex colors, fog, sky and software sun/moon position), not a physical dynamic sun/shadow simulation. GPU shader source updated but GPU execution unverified. Indoor and offline color paths retained. Outer valley is non-walkable distant scenery. Party peer rings and map markers, sticky community header, cooldown feedback and corrected server progress labels.
+- Local launcher provisions two random bearer tokens once and preserves them on restart; credentials stay in the user's local-data folder. Windows CMD convenience script is source, not an executable or installer. Node.js 22 with built-in SQLite required. No external service or production deployment.
+
+## Local validation
+- 13/13 Release CTest. Existing C++ sources unchanged. No new sanitizer claim.
+- 1,081 new community checks: real gathering, consent, proximity, one-time debit, replay, shared completion, restart, protected `/play` and authenticated identity.
+- 588 lighting checks. 63 prior social, 7,438 persistent settlement checks, 1,036 offline settlement/checkpoint/reconstruction/workshop checks. 977 native/WASM steps and 80,919 state comparisons matched.
+- 2,958 HTTP action checks, 1,466 live snapshots; legacy 190+335+31+35 = 591 network/journal/native-view checks; entity-delta, preview transport, character rig, geometry and score tests passed.
+- Two actual browser pages driven by the real authenticated HTTP service via the explicit manual-playtest transport (sandbox loopback browser navigation previously blocked). Earned fixture uses ordinary game actions from empty inventory. Party invite/accept, visible peer, both contributions, shared construction, inventory deductions, mobile layout, disconnect/offline isolation passed. Initial contribution test hit rate limit; explicit UI cooldown implemented and final rerun passed. Daylight test uses an isolated test database with a clock offset; night/day captures inspected. Fixed misleading checkpoint text, scrolling header, floating terrain presentation. Direct browser transport and Windows CMD launch unverified; local Node launcher tested on Linux for provisioning, serving exact HTML bytes, restart identity preservation.
+- Default build: six inline scripts parse, no external asset tags, no embedded supplied private JPEGs. No new third-party assets.
+
+## Remaining blockers
+Unreal Engine and hardware rendering unavailable; no native Windows executable, professional meshes, physically based lighting, MMO-scale load test, public hosting, new walkable wilderness, further realm trials or expanded housing in this batch. Current world service supports two provisioned local accounts. Quick4 archive unavailable. Do not merge the draft until native and hosted checks are qualified.

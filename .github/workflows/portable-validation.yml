@@ -1,0 +1,176 @@
+name: Portable rules validation
+on:
+  pull_request:
+    paths:
+      - 'Source/**'
+      - 'native/unity/**'
+      - 'tests/**'
+      - 'tools/**'
+      - 'scripts/**'
+      - 'experiments/**'
+      - 'server/**'
+      - 'web/**'
+      - 'CMakeLists.txt'
+      - '.github/workflows/portable-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: portable-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --config Release --parallel 2
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - if: runner.os == 'Linux'
+        run: python3 server/test_action_zone.py build/libaction_zone.so build/action_online_tests
+      - if: runner.os == 'Linux'
+        run: python3 server/test_entity_delta.py build/libaction_zone.so
+      - if: runner.os == 'Windows'
+        run: python server/test_action_zone.py build/Release/action_zone.dll build/Release/action_online_tests.exe
+      - if: runner.os == 'Windows'
+        run: python server/test_entity_delta.py build/Release/action_zone.dll
+      - if: runner.os == 'Linux'
+        run: python3 tests/test_expedition_transport.py build/libaction_zone.so
+      - if: runner.os == 'Windows'
+        run: python tests/test_expedition_transport.py build/Release/action_zone.dll
+      - if: runner.os == 'Linux'
+        run: python3 server/test_action_trial.py build/libaction_zone.so
+      - if: runner.os == 'Windows'
+        run: python server/test_action_trial.py build/Release/action_zone.dll
+      - if: runner.os == 'Linux'
+        run: python3 server/test_wilderness.py build/libaction_zone.so
+      - if: runner.os == 'Windows'
+        run: python server/test_wilderness.py build/Release/action_zone.dll
+      - if: runner.os == 'Linux'
+        run: python3 server/test_action_journal.py build/libaction_zone.so
+      - if: runner.os == 'Windows'
+        run: python server/test_action_journal.py build/Release/action_zone.dll
+      - if: runner.os == 'Linux'
+        run: python3 server/test_living_world.py build/libaction_zone.so
+      - if: runner.os == 'Windows'
+        run: python server/test_living_world.py build/Release/action_zone.dll
+      - if: runner.os == 'Linux'
+        run: python3 server/test_continuous_world.py build/libaction_zone.so
+      - if: runner.os == 'Windows'
+        run: python server/test_continuous_world.py build/Release/action_zone.dll
+      - run: python server/test_spatial_grid.py
+  network-and-wasm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify available compiler and linker
+        shell: bash
+        run: |
+          probe() {
+            printf 'extern "C" int probe(){return 1;}\n' | clang++ --target=wasm32 -nostdlib -Wl,--no-entry -Wl,--export=probe -x c++ - -o "$RUNNER_TEMP/skell-compiler-probe.wasm"
+          }
+          if ! probe; then
+            # Only Ubuntu sources are needed; unrelated runner vendor mirrors can fail.
+            sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+            sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- install -y clang lld
+            probe
+          fi
+      - name: Use Node 22 with built-in SQLite
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: node tests/settlement_tests.cjs
+      - run: node tests/settlement_checkpoint_tests.cjs
+      - run: node tests/settlement_expansion_tests.cjs
+      - run: node tests/workshop_tests.cjs
+      - run: node tests/world_lighting_tests.cjs
+      - run: node tests/ritual_presentation_tests.cjs
+      - run: node tests/r46_render_tests.cjs
+      - run: node tests/r47_scene_tests.cjs
+      - run: node tests/r56_duel_camera_tests.cjs
+      - run: node tests/r57_art_tests.cjs
+      - run: node tests/r58_art_tests.cjs
+      - run: node tests/r5_majestic_hud_tests.cjs
+      - run: node tests/r6_majestic_tests.cjs
+      - run: node tests/r7_scene_batches_tests.cjs
+      - run: python3 -m py_compile native/unity/tools/stage_r81_scene.py
+      - run: node tests/r72_boss_transition_tests.cjs
+      - run: node tests/r72_woodland_tests.cjs
+      - run: node tests/r75_graveyard_tests.cjs
+      - run: node tests/r2_art_placement_tests.cjs
+      - run: node tests/r3_green_moon_tests.cjs
+      - run: node tests/r49_scene_tests.cjs
+      - run: python3 web/build.py build-awakening.html
+      - run: python3 web/build_expedition.py build-expedition.html --wasm build-expedition.wasm
+      - run: python3 tests/test_offline_package.py build-expedition.html
+      - run: python3 web/build_action_trial.py build-action-trial.html
+      - run: node --check web/action_trial.js
+      - run: node --check web/online_town.js
+      - run: node --check desktop/main.cjs
+      - run: cmake -S . -B build/view -DCMAKE_BUILD_TYPE=Release && cmake --build build/view --target action_zone --parallel 2
+      - run: python3 tests/test_resonant_parity.py build/view/libaction_zone.so build-expedition.wasm
+      - run: python3 server/build.py build/zone.wasm
+      - run: node server/test_expedition_rewards.cjs build/zone.wasm
+      - run: node server/test_wilderness_gateway.cjs build/zone.wasm
+      - run: node server/test_wilderness_economy.cjs
+      - run: node server/test_ritual_combat.cjs
+      - run: node server/test_academy.cjs
+      - run: node server/test_city_regions.cjs
+      - run: node server/test_city_discoveries.cjs
+      - run: node server/test_city_conversations.cjs
+      - run: node server/test_city_quests.cjs
+      - run: node server/test_campaign_balance.cjs
+      - run: node server/test_ritual_codex.cjs
+      - run: node server/test_ritual_loadout.cjs
+      - run: node server/test_twin_challenge.cjs
+      - run: node server/test_ritual_http.cjs build/zone.wasm
+      - run: node native/unity/tools/test_native_contract.cjs . build/zone.wasm
+      - run: node server/test_settlement.cjs build/zone.wasm
+      - run: node server/test_social.cjs build/zone.wasm
+      - run: node server/test_realm_four.cjs build/zone.wasm
+      - run: node server/test_adaptive_ritual.cjs build/zone.wasm
+      - run: node server/test_encounter_director.cjs
+      - run: node server/test_chat.cjs build/zone.wasm
+      - run: node server/test_reports.cjs build/zone.wasm
+      - run: node server/test_community.cjs build/zone.wasm build-expedition.html
+      - run: node --check server/start_local.cjs
+      - run: node server/test_zone.cjs build/zone.wasm
+      - run: node server/test_cluster.cjs build/zone.wasm
+      - run: node server/test_journal.cjs build/zone.wasm
+      - run: cmake -S . -B build/view -DCMAKE_BUILD_TYPE=Release && cmake --build build/view --target zone_snapshot_driver --parallel 2
+      - run: node server/test_native_view.cjs build/zone.wasm build/view/zone_snapshot_driver
+      - run: python3 experiments/crossover_smoke.py
+      - run: python3 tests/test_score.py
+      - run: python3 tests/test_geometry.py
+      - run: python3 tests/test_character_rig.py
+      - run: cmake --build build/view --target export_layouts check_action_layout --parallel 2 && build/view/export_layouts > build/layouts.json
+      - run: node tests/world_editor_tests.cjs build/layouts.json
+      - run: python3 tests/test_action_layout.py build/view/export_layouts build/view/check_action_layout
+      - run: python3 tools/build_world_editor.py build/view/export_layouts build/world-foundry.html
+      - run: g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -DSKELLY_COMBAT_TEST experiments/combat_smoke.cpp -o /tmp/combat && /tmp/combat
+      - run: g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -DSKELLY_RESONANCE_TEST experiments/resonance_smoke.cpp -o /tmp/resonance && /tmp/resonance
+      - name: Capture actual cinematic renderer scenes
+        run: node tests/capture_cinematic.cjs build/cinematic-captures
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: cinematic-renderer-captures
+          path: build/cinematic-captures
+          if-no-files-found: warn
+
+  asset-handoff:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - run: python3 tools/export_asset_handoff.py build/asset-handoff
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: skell-online-offline-asset-handoff
+          path: build/asset-handoff
+          if-no-files-found: error

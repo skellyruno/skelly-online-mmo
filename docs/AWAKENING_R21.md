@@ -1,0 +1,21 @@
+# Awakening R21 — Civilization & Cultivation
+
+Baseline: verified R19 draft (`ec4c50193f63cc8669c6fa4b0d0249b30c41ddb0`) and user-supplied R20 private development archive. The R20 report is historical supplied material, not independent QA evidence. R19 hosted validation passed. R20's three new `assert`-based suites initially failed the Release build because `NDEBUG` removes the expressions. R21 uses always-active checks.
+
+## Implemented and tested
+- First playable cultivation breakthrough is a deterministic C++ projection of actual Resonant expedition fragments, successful arts and guardian victory. It uses the same native/WASM function, with a separate additive snapshot; existing combat, save and online protocols are unchanged. Three successful arts (nine mastery notes), three fragments and victory allow Lock-In. No combat-stat bonuses or persistent cultivation rewards applied. Later realms and reincarnation are tested candidate logic, not playable trials. Huge energy awards and invalid state/trial progression are bounded. Native HUD adapter source written, not compiled in Unreal.
+- Repaired experimental six-participant Waltz: requires two distinct consenting actors, rejects invalid inputs/non-finite positions, consumes the linked participants' energy, honors cooldown, and gives accessible auto-sync full precision. This is not connected to the existing R11 networked Waltz; that tested cooperative encounter remains unchanged.
+- Faction economy candidate fixes price curve (50 supply = base price), bounds arithmetic and enforces project order. No live faction reputation, guild treasury, or dynamic regional market claims.
+- Local Lantern Square extends beacon/workshop with watchtower, Resonance spire and sanctuary hall; each sequential project consumes resources atomically and cannot be repeated. v2 checkpoints restore all projects, validate booleans/order and accept v1 checkpoint migration. Existing movement, prices, recipes, maps and online protocols retained. New project geometry uses existing blocked footprint or outside walkable boundary. Browser construction buttons, quest journal and scene updates tested.
+- R20 environmental landmark and GPU shader source retained with corrected placement, original rune pennants, segmented arch masonry, roof courses, software wet-ground glints and obstruction-aware town camera. Actual screenshots from CPU renderer; supplied artwork used only in local private edition as 2D vista/portraits. No professional asset or real GPU PBR claims. R20 animation/camera components retained as uncompiled UE scaffolds; not wired to an animation blueprint.
+- Removed unchecked `--prebuilt-wasm` route: offline build compiles current source with cultivation export; original ABI unchanged. Public package has no private JPEGs/remote asset tags.
+
+## Evidence
+- Release and UBSan Debug CTest 13/13.
+- Complete native/WASM run: 977 steps, 80,919 scalar values matched, all three arts used, first breakthrough and victory.
+- Settlement 850 checks, prior checkpoint 59, new reconstruction 82 (complete real gathering/crafting/building, v1 migration, invalid state atomic rejection).
+- 2,958 original network combat checks, 1,466 live state validations, two delta tests, three spatial tests, nine preview HTTP transport checks.
+- Browser: restored all three new projects through real UI commands from actual playthrough checkpoints, verified journal/skills, camera and mobile; capture/inspect/fix/recapture corrected obstructed camera and overlapping spire landmark. Offline package five scripts parse. Professional art, hardware WebGL and performance budgets not verified.
+
+## Outstanding
+Quick4 kit not located. Unreal Editor/UBT, Windows SDK/MSVC, Unity and Electron runtime builds unavailable in the local environment. No executable delivered; run existing `scripts/build_windows.ps1` on legitimately provisioned UE5.5+ Windows machine, including actual packaged smoke gates and physical graphical/input tests. New town is local-only; online settlement, full cultivation, live faction/economy, character rig/cloth, professional graphics, later content, and MMO deployment remain open. Do not merge before validation. No private artwork or mythology in public repository.
