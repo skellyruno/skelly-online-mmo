@@ -14,3 +14,5 @@ R80: Unity 6 is the owner's primary native engine; Unreal remains a preserved fa
 R81: user requests actual game development, not generated concept images. Use Letters from the Grave references as the green-black lighting, wet earth, warm windows and gothic castle/statuary direction. No image generation unless explicitly requested; inspect actual Blender/Unity output. Preserve R80 and the protected gameplay baseline.
 
 Current development numbering: R1 begins a new consolidated series after R86 assets/R81 source. Continue R2 onward; do not reset repository history, protocols, asset IDs or historical files. See docs/R1_CONSOLIDATED.md. Preserve R84/R85 originals and R86 alternates; R1 topology candidates must pass runtime and visual qualification before promotion.
+
+R4: owner explicitly requests darker gothic Sovereign styling (cards, HUD, menus, duel circle) while preserving behavior and readability. Keep R4 local visual evidence distinct from release qualification. See docs/R4_GOTHIC_COMBAT.md. Use approved green-moon references and actual captures; no generated mockups. Preserve server and R1/R3 recovery paths.

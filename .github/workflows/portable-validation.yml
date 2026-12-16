@@ -97,6 +97,8 @@ jobs:
       - run: node tests/r72_boss_transition_tests.cjs
       - run: node tests/r72_woodland_tests.cjs
       - run: node tests/r75_graveyard_tests.cjs
+      - run: node tests/r2_art_placement_tests.cjs
+      - run: node tests/r3_green_moon_tests.cjs
       - run: node tests/r49_scene_tests.cjs
       - run: python3 web/build.py build-awakening.html
       - run: python3 web/build_expedition.py build-expedition.html --wasm build-expedition.wasm

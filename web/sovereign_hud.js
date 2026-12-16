@@ -3,21 +3,21 @@
   'use strict';
 
   const SCHOOLS = {
-    attack: { color: '#f59e6b', bg: ['#4a2518', '#1f110f'], tag: 'SOLAR' },
-    drain:  { color: '#5eead4', bg: ['#123d30', '#0a1b17'], tag: 'NECRO' },
-    heal:   { color: '#facc6b', bg: ['#453617', '#1c170c'], tag: 'DAWN' },
-    ward:   { color: '#7dd3fc', bg: ['#16334c', '#0b1825'], tag: 'AEGIS' },
-    bless:  { color: '#d8b4fe', bg: ['#331e4d', '#150e22'], tag: 'ASTRAL' },
-    curse:  { color: '#f0abfc', bg: ['#401849', '#190b1f'], tag: 'VOID' }
+    attack: { color: '#bda17d', bg: ['#2a241c', '#100e0b'], tag: 'SOLAR' },
+    drain:  { color: '#91b995', bg: ['#1e2b20', '#0b100c'], tag: 'NECRO' },
+    heal:   { color: '#c5b28a', bg: ['#29251b', '#100e0b'], tag: 'DAWN' },
+    ward:   { color: '#9badb5', bg: ['#212b30', '#0c1012'], tag: 'AEGIS' },
+    bless:  { color: '#b5a2b8', bg: ['#29232d', '#100d13'], tag: 'ASTRAL' },
+    curse:  { color: '#b88b94', bg: ['#2b2027', '#120e11'], tag: 'VOID' }
   };
 
 
   const REALM_CATALOG = [
-    { stage: 0, roman: 'I',   name: 'The Graveyard',     boss: 'Hollowwood Warden', shortBoss: 'Warden',     accent: '#5eead4', weak: 'WEAK: SOLAR +25%',  res: 'RESIST: NECRO -25%',  intent: 'Moonlit Wraith Toll (Allies 1–2)', track: 'Moonlight Over Hollowwood', lore: 'Moonlit mausoleums, ancient oaks & sunken tombs.' },
+    { stage: 0, roman: 'I',   name: 'The Graveyard',     boss: 'Hollowwood Warden', shortBoss: 'Warden',     accent: '#91b995', weak: 'WEAK: SOLAR +25%',  res: 'RESIST: NECRO -25%',  intent: 'Moonlit Wraith Toll (Allies 1–2)', track: 'Moonlight Over Hollowwood', lore: 'Moonlit mausoleums, ancient oaks & sunken tombs.' },
     { stage: 1, roman: 'II',  name: 'The Lantern Trial', boss: 'Crucible Overseer', shortBoss: 'Overseer',   accent: '#fb923c', weak: 'WEAK: NECRO +25%',  res: 'RESIST: SOLAR -30%',  intent: 'Molten Slag Surge (Allies 1–2)',  track: 'Bellows of the Iron Trial', lore: 'Monumental blast furnace, molten channels & gears.' },
     { stage: 2, roman: 'III', name: 'Ossuary Gate',      boss: 'Catacomb Prelate',  shortBoss: 'Prelate',    accent: '#34d399', weak: 'WEAK: DAWN +30%',   res: 'RESIST: VOID -25%',   intent: 'Bone Chorus Curse (Allies 1–2)',  track: 'Hymn of the Bone Alcoves',  lore: 'Layered catacombs, skull niches & jade spirit seals.' },
-    { stage: 3, roman: 'IV',  name: 'Archive of Echoes', boss: 'Astral Archivist',  shortBoss: 'Archivist',  accent: '#7dd3fc', weak: 'WEAK: VOID +25%',   res: 'RESIST: ASTRAL -30%', intent: 'Celestial Resonance (Allies 1–2)',track: 'Astrolabe of Forgotten Ink', lore: 'Towering library shelves & celestial observatory dome.' },
-    { stage: 4, roman: 'V',   name: 'Bell Below',        boss: 'Buried Bellkeeper', shortBoss: 'Bellkeeper', accent: '#d8b4fe', weak: 'WEAK: SOLAR +25%',  res: 'RESIST: VOID -30%',   intent: 'Great Bell Toll (Allies 1–2)',    track: 'Toll of the Bell Below',    lore: 'Stained-glass cathedral nave & the Great Suspended Bell.' }
+    { stage: 3, roman: 'IV',  name: 'Archive of Echoes', boss: 'Astral Archivist',  shortBoss: 'Archivist',  accent: '#9badb5', weak: 'WEAK: VOID +25%',   res: 'RESIST: ASTRAL -30%', intent: 'Celestial Resonance (Allies 1–2)',track: 'Astrolabe of Forgotten Ink', lore: 'Towering library shelves & celestial observatory dome.' },
+    { stage: 4, roman: 'V',   name: 'Bell Below',        boss: 'Buried Bellkeeper', shortBoss: 'Bellkeeper', accent: '#b5a2b8', weak: 'WEAK: SOLAR +25%',  res: 'RESIST: VOID -30%',   intent: 'Great Bell Toll (Allies 1–2)',    track: 'Toll of the Bell Below',    lore: 'Stained-glass cathedral nave & the Great Suspended Bell.' }
   ];
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -39,10 +39,9 @@
     s.append(
       svgEl('path', { d: 'M5 33 C5 18 9 7 18 4 C27 7 31 18 31 33 Z', fill: accentColor, opacity: '0.36', stroke: accentColor, 'stroke-width': '1.1' }),
       svgEl('path', { d: 'M10 29 C10 16 13 9 18 8 C23 9 26 16 26 29 Z', fill: '#0b0d14' }),
-      svgEl('circle', { cx: 18, cy: 16.5, r: 6.4, fill: '#ebe5d3', stroke: '#3a3228', 'stroke-width': '0.9' }),
-      svgEl('rect', { x: 15.2, y: 21, width: 5.6, height: 3.8, rx: 1.2, fill: '#ddd5c2' }),
-      svgEl('circle', { cx: 15.5, cy: 16.2, r: 1.6, fill: accentColor }),
-      svgEl('circle', { cx: 20.5, cy: 16.2, r: 1.6, fill: accentColor })
+      svgEl('path',{d:'M18 9C11 9 10 14 11 19L13 22L14 27L22 27L23 22L25 19C26 14 25 9 18 9Z',fill:'#c8c3ad',stroke:'#484a3c','stroke-width':'.9'}),
+      svgEl('path',{d:'M12.5 15L16.5 15.5L16 19L13 19.5Z M23.5 15L19.5 15.5L20 19L23 19.5Z M18 19L16.5 22H19.5Z',fill:'#101610'}),
+      svgEl('path',{d:'M14.5 23H21.5M16 23V26M18 23V26M20 23V26',stroke:'#494b40','stroke-width':'.8',fill:'none'})
     );
     return s;
   }
@@ -57,7 +56,7 @@
     if (hotkey) slot.append(el('span', String(hotkey), 'sg-key'));
     if (selected && !disabled) slot.append(el('span', 'READY TO CAST', 'sg-selected-badge'));
 
-    const b = el('button', undefined, 'town-command');
+    const b = el('button', undefined, 'town-command sg-relic-card');
     b.type = 'button';
     b.disabled = !!disabled;
     b.setAttribute('aria-label', `${art.name}, ${art.cost} resonance, ${art.kind} ${art.power}`);
@@ -104,8 +103,8 @@
     const defs = svgEl('defs', {});
     const rg = svgEl('radialGradient', { id: gid, cx: '50%', cy: '36%', r: '58%' });
     rg.append(
-      svgEl('stop', { offset: '0%', 'stop-color': '#fff9e3', 'stop-opacity': '.92' }),
-      svgEl('stop', { offset: '48%', 'stop-color': spec.color, 'stop-opacity': '.68' }),
+      svgEl('stop', { offset: '0%', 'stop-color': '#fff9e3', 'stop-opacity': '.21' }),
+      svgEl('stop', { offset: '48%', 'stop-color': spec.color, 'stop-opacity': '.26' }),
       svgEl('stop', { offset: '100%', 'stop-color': spec.bg[1], 'stop-opacity': '.16' })
     );
     defs.append(rg);
@@ -113,19 +112,21 @@
       defs,
       svgEl('circle', { cx: 32, cy: 30, r: 24, fill: `url(#${gid})`, opacity: sig ? '.72' : '.38' }),
       svgEl('rect', { x: 2.5, y: 2.5, width: 59, height: 59, rx: 4, fill: 'none', stroke: '#fae3a8', 'stroke-opacity': '.32', 'stroke-width': '.9' }),
+      svgEl('polygon',{points:'32,3 57,22 57,52 32,61 7,52 7,22',fill:'none',stroke:'#a89a7c','stroke-opacity':'.42','stroke-width':'.8'}),
       svgEl('circle', { cx: 32, cy: 32, r: 27, fill: 'none', stroke: 'currentColor', 'stroke-opacity': '.55', 'stroke-width': '.9', 'stroke-dasharray': '3 2' }),
       svgEl('circle', { cx: 32, cy: 32, r: 21.5, fill: 'none', stroke: '#fff0c2', 'stroke-opacity': '.32', 'stroke-width': '.65' })
     );
     for (const [sx, sy] of [[8, 9], [56, 9], [8, 55], [56, 55]]) {
       svg.append(svgEl('circle', { cx: sx, cy: sy, r: 1.5, fill: '#fff0c2', opacity: '.78' }));
     }
+    svg.append(svgEl('ellipse',{cx:32,cy:12,rx:4,ry:4.7,fill:'#a89a7c',opacity:'.72'}),svgEl('rect',{x:29.5,y:14,width:5,height:3,fill:'#a89a7c',opacity:'.72'}),svgEl('circle',{cx:30.5,cy:11.5,r:1.2,fill:'#131713'}),svgEl('circle',{cx:33.5,cy:11.5,r:1.2,fill:'#131713'}));
     const mark = svgEl('path', {
       d: spellSigilFn ? spellSigilFn(id, art.kind) : 'M16 48 L48 16',
-      fill: 'none', stroke: '#fff5d6', 'stroke-width': '2.1', 'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+      fill: 'none', stroke: '#d6c8a9', 'stroke-width': '1.45', 'stroke-linecap': 'round', 'stroke-linejoin': 'round'
     });
     const sil = spellIllustrationFn ? spellIllustrationFn(id) : '';
     if (sil) {
-      svg.append(svgEl('path', { d: sil, fill: `url(#${gid})`, stroke: 'currentColor', 'stroke-width': '1.05' }), mark);
+      svg.append(svgEl('path', { d: sil, fill: spec.color, 'fill-opacity': '.40', 'fill-rule':'evenodd', stroke: 'currentColor', 'stroke-width': '1.05' }), mark);
     } else {
       svg.append(mark);
     }
@@ -244,8 +245,8 @@
     chron.append(el('div', 'COMBAT CHRONICLE', 'sg-chron-head'));
     for (const ev of state.chronicle || [
       { color: realmInfo.accent, text: `${realmInfo.boss} awakened Phase II` },
-      { color: '#7dd3fc', text: 'Vesper raised Aegis Ward (+40%)' },
-      { color: '#facc6b', text: 'Marrow cast Sun Crown (+64 HP)' }
+      { color: '#9badb5', text: 'Vesper raised Aegis Ward (+40%)' },
+      { color: '#c5b28a', text: 'Marrow cast Sun Crown (+64 HP)' }
     ]) {
       const row = el('div', undefined, 'sg-chron-row');
       const dot = el('span', undefined, 'sg-chron-dot');
@@ -286,8 +287,8 @@
     const buffs = el('div', undefined, 'sg-buff-strip sg-hit');
     for (const b of state.activeBuffs || [
       { label: '✦ SOLAR BLADE +25%', color: '#fbbf24' },
-      { label: '⛨ AEGIS WARD 40%', color: '#7dd3fc' },
-      { label: '◈ BELL TRAP +20%', color: '#f0abfc' }
+      { label: '⛨ AEGIS WARD 40%', color: '#9badb5' },
+      { label: '◈ BELL TRAP +20%', color: '#b88b94' }
     ]) {
       const bp = el('span', b.label, 'sg-buff-pill');
       bp.style.color = b.color;
@@ -303,10 +304,10 @@
     const pair = el('div', undefined, 'sg-orb-pair');
     const hpGlobe = el('div', undefined, 'sg-globe sg-globe-hp');
     hpGlobe.style.setProperty('--fill-pct', `${Math.max(0, Math.min(100, Math.round((state.selfHp / Math.max(1,state.selfMaxHp)) * 100)))}%`);
-    hpGlobe.append(el('span', String(state.selfHp), 'sg-globe-val'), el('span', 'HP', 'sg-globe-lbl'));
+    hpGlobe.setAttribute('aria-label', `Health ${state.selfHp} of ${state.selfMaxHp}`);hpGlobe.append(el('span', String(state.selfHp), 'sg-globe-val'), el('span', `/ ${state.selfMaxHp} HP`, 'sg-globe-lbl'));
     const resGlobe = el('div', undefined, 'sg-globe sg-globe-res');
     resGlobe.style.setProperty('--fill-pct', `${Math.max(0, Math.min(100, Math.round((state.resonance / 7) * 100)))}%`);
-    resGlobe.append(el('span', String(state.resonance), 'sg-globe-val'), el('span', 'RES', 'sg-globe-lbl'));
+    resGlobe.setAttribute('aria-label', `Resonance ${state.resonance} of 7`);resGlobe.append(el('span', String(state.resonance), 'sg-globe-val'), el('span', '/ 7 RES', 'sg-globe-lbl'));
     pair.append(hpGlobe, resGlobe);
 
     const pips = el('div', undefined, 'sg-pips');
