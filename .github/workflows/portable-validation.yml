@@ -95,6 +95,8 @@ jobs:
       - run: node tests/r57_art_tests.cjs
       - run: node tests/r58_art_tests.cjs
       - run: node tests/r5_majestic_hud_tests.cjs
+      - run: node tests/r6_majestic_tests.cjs
+      - run: python3 -m py_compile native/unity/tools/stage_r81_scene.py
       - run: node tests/r72_boss_transition_tests.cjs
       - run: node tests/r72_woodland_tests.cjs
       - run: node tests/r75_graveyard_tests.cjs

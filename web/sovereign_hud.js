@@ -126,9 +126,10 @@
       d: spellSigilFn ? spellSigilFn(id, art.kind) : 'M16 48 L48 16',
       fill: 'none', stroke: '#d6c8a9', 'stroke-width': '1.45', 'stroke-linecap': 'round', 'stroke-linejoin': 'round'
     });
+    for(let i=0;i<12;i++){const a=i*Math.PI/6;svg.append(svgEl('line',{x1:32+24*Math.cos(a),y1:32+24*Math.sin(a),x2:32+27*Math.cos(a),y2:32+27*Math.sin(a),stroke:'#d1bd8b','stroke-opacity':'.48','stroke-width':'.65'}));}
     const sil = spellIllustrationFn ? spellIllustrationFn(id) : '';
     if (sil) {
-      svg.append(svgEl('path', { d: sil, fill: spec.color, 'fill-opacity': '.40', 'fill-rule':'evenodd', stroke: 'currentColor', 'stroke-width': '1.05' }), mark);
+      svg.append(svgEl('path', { d: sil, fill: spec.color, 'fill-opacity': '.70', 'fill-rule':'evenodd', stroke: 'currentColor', 'stroke-width': '1.05' }), mark);
     } else {
       svg.append(mark);
     }
@@ -385,6 +386,25 @@
   }
 
 
+  // Original illustrative realm plates, not a geographic or travel authority.
+  function realmPlate(rm) {
+    const svg=svgEl('svg',{viewBox:'0 0 180 100','aria-hidden':'true',class:'sg-r6-realm-plate'});
+    const color=rm.accent||'#b6aa86',stage=rm.stage;
+    svg.append(svgEl('rect',{width:180,height:100,fill:'#0b1310'}),svgEl('circle',{cx:136,cy:25,r:17,fill:color,opacity:'.23'}),svgEl('path',{d:'M0 73L24 48 40 67 66 32 86 62 111 42 145 72 180 49V100H0Z',fill:'#26342c'}),svgEl('path',{d:'M0 87L34 75 65 82 98 72 133 83 180 70V100H0Z',fill:'#111b15'}));
+    const silhouettes=[
+      'M31 83V55L43 38 55 55V83H69V41L90 12 111 41V83H125V53L138 34 151 53V83Z',
+      'M24 83V52H43V31H54V52H67V83H76V29L91 13 106 29V83H117V44H128V22H138V44H155V83Z',
+      'M18 83V61L46 41 74 61V83H77V52L90 28 103 52V83H108V61L135 41 163 61V83Z',
+      'M34 83V48H58V34H72Q90 2 108 34H122V48H146V83Z',
+      'M27 83V51L44 29 61 51V83H73V39L90 5 107 39V83H120V51L137 29 154 51V83Z',
+      'M28 83V53L50 29 72 53V83H78V43L90 17 102 43V83H108V53L130 29 152 53V83Z'
+    ];
+    svg.append(svgEl('path',{d:silhouettes[stage]||silhouettes[0],fill:'#101710',stroke:color,'stroke-width':'.8'}));
+    for(const x of [43,90,138])svg.append(svgEl('path',{d:`M${x-4} 77V60Q${x} 50 ${x+4} 60V77Z`,fill:color,opacity:'.52'}));
+    for(let j=0;j<12;j++){const x=8+j*15,y=87+(j%3)*3;svg.append(svgEl('path',{d:`M${x} ${y}l3 -6 3 6Z`,fill:color,opacity:'.21'}));}
+    svg.append(svgEl('rect',{x:3,y:3,width:174,height:94,rx:3,fill:'none',stroke:'#a99a72','stroke-width':'.7'}));
+    return svg;
+  }
   function openWorldAtlas(mount, activeStage, onSelectRealm, catalog=REALM_CATALOG, onClose) {
     const existing = mount.querySelector('.sg-atlas-backdrop');
     if (existing) { existing.remove(); return; }
@@ -399,11 +419,15 @@
     head.append(close);
 
     const grid = el('div', undefined, 'sg-atlas-grid');
+    const detail=el('section',undefined,'sg-r6-atlas-detail');detail.setAttribute('aria-live','polite');
+    const inspect=rm=>{detail.replaceChildren(el('strong',rm.name),el('span',`Guardian: ${rm.boss} · ${rm.lore}`),el('small',onSelectRealm?'Select a realm to travel.':'Illustrative progression atlas · travel remains at world gates.'));};
+    if(catalog.length)inspect(catalog.find(r=>r.stage===activeStage)||catalog[0]);
     for (const rm of catalog) {
       const tile = el('button', undefined, 'sg-atlas-tile' + (rm.stage === activeStage ? ' active' : ''));
-      tile.type = 'button'; tile.disabled=!onSelectRealm;
+      tile.type = 'button'; tile.setAttribute('aria-label',`Inspect ${rm.name}`);
       tile.style.borderTopColor = rm.accent;
       tile.append(
+        realmPlate(rm),
         el('div', `STAGE ${rm.roman}`, 'sg-atlas-stage'),
         el('div', rm.name, 'sg-atlas-name'),
         el('div', `Boss: ${rm.boss}`, 'sg-atlas-boss'),
@@ -411,17 +435,17 @@
         el('div', rm.stage === activeStage ? 'ACTIVE REALM' : 'TRAVEL VIA WORLD GATES', 'sg-atlas-pill')
       );
       tile.onclick = () => {
-        if (onSelectRealm) {bd.remove();onSelectRealm(rm.stage, rm);}
+        if (onSelectRealm) {bd.remove();onSelectRealm(rm.stage, rm);} else {inspect(rm);for(const t of grid.children)t.setAttribute('aria-pressed',String(t===tile));}
       };
       grid.append(tile);
     }
-    card.append(head, grid);
+    card.append(head, grid, detail);
     bd.append(card);
     bd.onclick = (e) => { if (e.target === bd) {bd.remove();onClose?.();} };
     mount.append(bd);
     return bd;
   }
 
-  g.SkellSovereignHud = { renderSovereignHud, buildSovereignCard, openWorldAtlas, REALM_CATALOG, SCHOOLS };
+  g.SkellSovereignHud = { renderSovereignHud, buildSovereignCard, openWorldAtlas, REALM_CATALOG, SCHOOLS, realmPlate };
   if (typeof module !== 'undefined' && module.exports) module.exports = g.SkellSovereignHud;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -19,6 +19,46 @@ function parse(bytes){bytes=new Uint8Array(bytes.buffer,bytes.byteOffset,bytes.b
  function poseAt(name,t,loop=true){const pose=nodes.map(n=>({translation:n.translation||[0,0,0],rotation:n.rotation||[0,0,0,1],scale:n.scale||[1,1,1]}));const clip=clips[name]||(name==='Signature_Attack'?clips.Summon_Compact:name==='Awaken_Phase'?clips.Cast:null)||clips.Idle;if(clip){t=loop?((t%clip.duration)+clip.duration)%clip.duration:Math.max(0,Math.min(clip.duration,t));for(const c of clip.channels)pose[c.node][c.path]=sample(c.times,c.values,c.path==='rotation'?4:3,t,c.path==='rotation');}return pose;}
  function paletteFromPose(pose){if(!joints.length)return identityPalette;const worlds=[];function world(i){if(worlds[i])return worlds[i];const p=pose[i],m=trs(p.translation,p.rotation,p.scale);return worlds[i]=parent[i]<0?m:mul(world(parent[i]),m);}const out=new Float32Array(24*16);for(let i=0;i<24;i++)out.set(i<joints.length?mul(world(joints[i]),inv.subarray(i*16,i*16+16)):I(),i*16);return out;}
  return {doc,bin,read,clips,poseAt,paletteFromPose,palette(name,t,loop=true){return paletteFromPose(poseAt(name,t,loop));},joints};}
+// R6: explicit static-scene import. Existing single-mesh and skinned paths remain unchanged.
+function staticScenePrimitives(a){
+ const d=a.doc,nodes=d.nodes||[],scene=d.scenes?.[d.scene??0],out=[],seen=new Set();
+ if(!scene||!Array.isArray(scene.nodes)||d.skins?.length||d.animations?.length||nodes.length>2048)throw Error('unsupported static scene');
+ let triangles=0,vertices=0;
+ function visit(i,parent,depth){
+  if(!Number.isInteger(i)||i<0||i>=nodes.length||seen.has(i)||depth>64)throw Error('static scene graph');
+  seen.add(i);const n=nodes[i];if(n.skin!==undefined||n.weights||n.extensions)throw Error('static node feature');
+  const local=n.matrix?Float32Array.from(n.matrix):trs(n.translation||[0,0,0],n.rotation||[0,0,0,1],n.scale||[1,1,1]);
+  if(local.length!==16||!local.every(Number.isFinite)||Math.abs(local[3])+Math.abs(local[7])+Math.abs(local[11])+Math.abs(local[15]-1)>1e-6)throw Error('static transform');
+  const m=mul(parent,local);if(n.mesh!==undefined){
+   const mesh=d.meshes?.[n.mesh];if(!mesh?.primitives||mesh.weights)throw Error('static mesh');
+   for(const p of mesh.primitives){
+    const x=p.attributes;if((p.mode??4)!==4||p.targets||p.extensions||x?.JOINTS_0!==undefined||x?.POSITION===undefined||x?.NORMAL===undefined||x?.TEXCOORD_0===undefined||p.indices===undefined)throw Error('static primitive feature');
+    const count=d.accessors[x.POSITION].count,indices=d.accessors[p.indices].count;
+    if(!Number.isInteger(count)||!Number.isInteger(indices)||count<1||indices<3||indices%3)throw Error('static primitive count');
+    triangles+=indices/3;vertices+=count;if(out.length>=512||triangles>600000||vertices>1000000)throw Error('static scene budget');
+    out.push({p,m});
+   }
+  }
+  for(const c of n.children||[])visit(c,m,depth+1);
+ }
+ for(const i of scene.nodes)visit(i,I(),0);
+ if(!out.length)throw Error('empty static scene');
+ return out;
+}
+function bakeStaticPrimitive(position,normal,index,m){
+ if(position.length!==normal.length||position.length%3||!position.every(Number.isFinite)||!normal.every(Number.isFinite))throw Error('static vertex data');
+ const [a,b,c,d,e,f,g,h,i]=[m[0],m[4],m[8],m[1],m[5],m[9],m[2],m[6],m[10]];
+ const cof=[e*i-f*h,f*g-d*i,d*h-e*g,c*h-b*i,a*i-c*g,b*g-a*h,b*f-c*e,c*d-a*f,a*e-b*d],det=a*cof[0]+b*cof[1]+c*cof[2];
+ if(!Number.isFinite(det)||Math.abs(det)<1e-10)throw Error('singular static transform');
+ for(let j=0;j<position.length;j+=3){
+  const x=position[j],y=position[j+1],z=position[j+2];
+  position[j]=a*x+b*y+c*z+m[12];position[j+1]=d*x+e*y+f*z+m[13];position[j+2]=g*x+h*y+i*z+m[14];
+  const u=normal[j],v=normal[j+1],w=normal[j+2],nx=(cof[0]*u+cof[1]*v+cof[2]*w)/det,ny=(cof[3]*u+cof[4]*v+cof[5]*w)/det,nz=(cof[6]*u+cof[7]*v+cof[8]*w)/det,l=Math.hypot(nx,ny,nz);
+  if(!Number.isFinite(l)||l<1e-12)throw Error('static normal');normal[j]=nx/l;normal[j+1]=ny/l;normal[j+2]=nz/l;
+ }
+ if(!position.every(Number.isFinite)||index.length%3||!index.every(v=>v<position.length/3))throw Error('static geometry range');
+ if(det<0)for(let j=0;j<index.length;j+=3){const v=index[j+1];index[j+1]=index[j+2];index[j+2]=v;}
+}
 function create(gl,pack){
  if(!pack||gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS)<112)return null;
  const deriv=!!gl.getExtension('OES_standard_derivatives'),uint=!!gl.getExtension('OES_element_index_uint'),instancing=gl.getExtension('ANGLE_instanced_arrays');
@@ -38,7 +78,7 @@ function create(gl,pack){
  const white=texture([255,255,255,255]),normal=texture([128,128,255,255]);
  function load(id){if(models.has(id)||!pack.models[id]||dead)return;const m={ready:false};models.set(id,m);try{const a=parse(Uint8Array.from(atob(pack.models[id]),c=>c.charCodeAt(0)));m.a=a;const d=a.doc;let pending=[];const imgTex=(d.images||[]).map(im=>{const b=d.bufferViews[im.bufferView],bytes=a.bin.subarray(b.byteOffset||0,(b.byteOffset||0)+b.byteLength),key=imageKey(bytes),bucket=sharedTextures.get(key)||[],hit=bucket.find(x=>sameBytes(x.bytes,bytes));if(hit){sharedHits++;pending.push(hit.promise);return hit.t;}const t=texture([255,255,255,255]),blob=new Blob([bytes],{type:im.mimeType}),url=URL.createObjectURL(blob),img=new Image();const promise=new Promise((resolve,reject)=>{img.onload=()=>{try{if(!dead){const prev=gl.getParameter(gl.ACTIVE_TEXTURE);gl.activeTexture(gl.TEXTURE0);const old=gl.getParameter(gl.TEXTURE_BINDING_2D);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);textureBytes+=Math.ceil(img.width*img.height*4*4/3);gl.bindTexture(gl.TEXTURE_2D,old);gl.activeTexture(prev);}resolve();}catch(e){reject(e);}finally{URL.revokeObjectURL(url);}};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('texture decode'));};img.src=url;});bucket.push({bytes,t,promise});sharedTextures.set(key,bucket);pending.push(promise);return t;});const tex=(i,f)=>i===undefined?f:imgTex[d.textures[i].source];
  function buf(target,data){const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(target,b);gl.bufferData(target,data,gl.STATIC_DRAW);bufferBytes+=data.byteLength;return b;}
- m.feet=[];m.prims=d.meshes[0].primitives.map(p=>{const x=p.attributes,position=a.read(x.POSITION),n=position.length/3,idx=a.read(p.indices);if(idx instanceof Uint32Array&&!uint)throw Error('uint index extension');const joint=x.JOINTS_0===undefined?new Float32Array(n*4):Float32Array.from(a.read(x.JOINTS_0));const weight=x.WEIGHTS_0===undefined?Float32Array.from({length:n*4},(_,i)=>+(i%4===0)):Float32Array.from(a.read(x.WEIGHTS_0));if(id.startsWith('returned-')&&a.joints.length){const seen=new Set();for(let i=0;i<n;i++){if(position[i*3+1]>.115)continue;const v=Array.from(position.subarray(i*3,i*3+3)),j=Array.from(joint.subarray(i*4,i*4+4)),w=Array.from(weight.subarray(i*4,i*4+4)),key=v.map(x=>Math.round(x*100)).join(',')+':'+j.join(',');if(!seen.has(key)){seen.add(key);m.feet.push({v,j,w});}}}const mat=d.materials[p.material]||{},pb=mat.pbrMetallicRoughness||{},normals=a.read(x.NORMAL);if(id.startsWith('returned-'))beltVertices+=clearReturnedBelt(position,normals,joint,weight,mat.name);return {attrs:[position,normals,a.read(x.TEXCOORD_0),joint,weight].map(v=>buf(gl.ARRAY_BUFFER,v)),index:buf(gl.ELEMENT_ARRAY_BUFFER,idx),count:idx.length,type:idx instanceof Uint32Array?gl.UNSIGNED_INT:idx instanceof Uint16Array?gl.UNSIGNED_SHORT:gl.UNSIGNED_BYTE,base:tex(pb.baseColorTexture?.index,white),orm:tex(pb.metallicRoughnessTexture?.index,white),normal:tex(mat.normalTexture?.index,normal),emissiveTex:tex(mat.emissiveTexture?.index,white),factor:pb.baseColorFactor||[1,1,1,1],metal:pb.metallicFactor??1,rough:pb.roughnessFactor??1,normalScale:mat.normalTexture?.scale??1,ao:mat.occlusionTexture?.strength??0,emissive:mat.emissiveFactor||[0,0,0]};});Promise.all(pending).then(()=>{if(!dead)m.ready=true;}).catch(e=>errors.push(id+': '+e.message));}catch(e){errors.push(id+': '+e.message);}}
+ m.feet=[];const scenePrims=id==='r81-environment'?staticScenePrimitives(a):d.meshes[0].primitives.map(p=>({p,m:null}));m.prims=scenePrims.map(({p,m:matrix})=>{const x=p.attributes,position=a.read(x.POSITION),n=position.length/3,idx=a.read(p.indices);if(idx instanceof Uint32Array&&!uint)throw Error('uint index extension');const joint=x.JOINTS_0===undefined?new Float32Array(n*4):Float32Array.from(a.read(x.JOINTS_0));const weight=x.WEIGHTS_0===undefined?Float32Array.from({length:n*4},(_,i)=>+(i%4===0)):Float32Array.from(a.read(x.WEIGHTS_0));if(id.startsWith('returned-')&&a.joints.length){const seen=new Set();for(let i=0;i<n;i++){if(position[i*3+1]>.115)continue;const v=Array.from(position.subarray(i*3,i*3+3)),j=Array.from(joint.subarray(i*4,i*4+4)),w=Array.from(weight.subarray(i*4,i*4+4)),key=v.map(x=>Math.round(x*100)).join(',')+':'+j.join(',');if(!seen.has(key)){seen.add(key);m.feet.push({v,j,w});}}}const mat=d.materials?.[p.material]||{},pb=mat.pbrMetallicRoughness||{},normals=a.read(x.NORMAL);if(matrix)bakeStaticPrimitive(position,normals,idx,matrix);if(id.startsWith('returned-'))beltVertices+=clearReturnedBelt(position,normals,joint,weight,mat.name);return {attrs:[position,normals,a.read(x.TEXCOORD_0),joint,weight].map(v=>buf(gl.ARRAY_BUFFER,v)),index:buf(gl.ELEMENT_ARRAY_BUFFER,idx),count:idx.length,type:idx instanceof Uint32Array?gl.UNSIGNED_INT:idx instanceof Uint16Array?gl.UNSIGNED_SHORT:gl.UNSIGNED_BYTE,base:tex(pb.baseColorTexture?.index,white),orm:tex(pb.metallicRoughnessTexture?.index,white),normal:tex(mat.normalTexture?.index,normal),emissiveTex:tex(mat.emissiveTexture?.index,white),factor:pb.baseColorFactor||[1,1,1,1],metal:pb.metallicFactor??1,rough:pb.roughnessFactor??1,normalScale:mat.normalTexture?.scale??1,ao:mat.occlusionTexture?.strength??0,emissive:mat.emissiveFactor||[0,0,0]};});Promise.all(pending).then(()=>{if(!dead)m.ready=true;}).catch(e=>errors.push(id+': '+e.message));}catch(e){errors.push(id+': '+e.message);}}
  function begin(now=0){frameDt=Math.min(.1,Math.max(0,now-clock));clock=now;queue=[];draws=triangles=skinned=shadowDraws=blended=instancedDraws=0;footCorrection=0;used.clear();for(const [key,v] of instances)if(now-v.last>2)instances.delete(key);}
  function prepare(q){const a=q.m.a;if(!a.joints.length){q.palette=identityPalette;q.model=trs([q.x,q.y,q.z],[0,Math.sin(q.angle/2),0,Math.cos(q.angle/2)],[q.scale,q.scale,q.scale]);return;}let pose,instance=instances.get(q.key);if(!instance||instance.asset!==q.id){instance={asset:q.id,clip:q.clip,last:clock,start:clock,phase:q.t,x:q.x,z:q.z};instances.set(q.key,instance);}if(q.clip!==instance.clip){instance.from=instance.pose;transitionCount++;instance.start=clock;instance.clip=q.clip;instance.phase=0;}
  const walk=q.clip==='Walk'||q.clip==='Run';if(walk){const delta=Math.hypot(q.x-instance.x,q.z-instance.z);instance.phase+=Math.min(.28,delta)/(q.clip==='Run'?1.25:.85)*(a.clips[q.clip]?.duration||1);}else instance.phase=q.t;
@@ -56,5 +96,5 @@ function create(gl,pack){
 
  return {begin,enqueue,draw,shadowPass,bindShadow,ready(id){load(id);return !!models.get(id)?.ready;},stats:()=>({draws,triangles,skinned,assets:[...used].join(','),errors:errors.join('; '),normalMaps:deriv,shadowDraws,blended,footCorrection,bufferBytes,textureBytes,sharedHits,instancedDraws,transitionCount,beltVertices,instances:instances.size}),dispose(){dead=true;if(shadow){gl.deleteFramebuffer(shadow.fb);gl.deleteRenderbuffer(shadow.color);gl.deleteTexture(shadow.depth);gl.deleteProgram(shadow.sv);gl.deleteProgram(shadow.st);}instances.clear();sharedTextures.clear();if(instanceBuffer)gl.deleteBuffer(instanceBuffer);for(const b of buffers)gl.deleteBuffer(b);for(const t of textures)gl.deleteTexture(t);gl.deleteProgram(program);}};
 }
-g.SkellAssetRenderer={create,parse,trs,mul,sample,blendPose,shadowMatrix,SHADOW_GLSL,clearReturnedBelt};if(typeof module!=='undefined'&&module.exports)module.exports=g.SkellAssetRenderer;
+g.SkellAssetRenderer={create,parse,trs,mul,sample,blendPose,shadowMatrix,SHADOW_GLSL,clearReturnedBelt,staticScenePrimitives,bakeStaticPrimitive};if(typeof module!=='undefined'&&module.exports)module.exports=g.SkellAssetRenderer;
 })(typeof globalThis!=='undefined'?globalThis:this);
