@@ -1,0 +1,6 @@
+'''Final R81 preview adjustments, not changes to static mesh exports.'''
+import bpy,sys,pathlib
+out=pathlib.Path(sys.argv[sys.argv.index('--')+1]);sc=bpy.context.scene
+moon=bpy.data.objects['Preview_moon'];moon.location=(.0,20,15.8);moon.scale*=.87
+nt=bpy.data.materials['Preview_mist'].node_tree;v=nt.nodes.get('Volume Scatter');old=v.inputs['Density'].links[0].from_socket;uv=next(n for n in nt.nodes if n.type=='TEX_COORD');sep=nt.nodes.new('ShaderNodeSeparateXYZ');nt.links.new(uv.outputs['Generated'],sep.inputs[0]);fade=nt.nodes.new('ShaderNodeMapRange');fade.clamp=True;fade.interpolation_type='SMOOTHSTEP';fade.inputs['From Min'].default_value=.10;fade.inputs['From Max'].default_value=.98;fade.inputs['To Min'].default_value=1;fade.inputs['To Max'].default_value=0;nt.links.new(sep.outputs['Z'],fade.inputs['Value']);m=nt.nodes.new('ShaderNodeMath');m.operation='MULTIPLY';nt.links.new(old,m.inputs[0]);nt.links.new(fade.outputs[0],m.inputs[1]);nt.links.new(m.outputs[0],v.inputs['Density'])
+sc.render.filepath=str(out/'R81_Graveyard.png');sc.cycles.samples=12;bpy.context.preferences.filepaths.save_version=0;bpy.ops.wm.save_as_mainfile(filepath=str(out/'Memorial_Woodland_R81.blend'));bpy.ops.render.render(write_still=True)
